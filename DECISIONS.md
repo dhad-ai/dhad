@@ -107,3 +107,11 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **`explain()`:** each step reports its own edits in one linear pass (no `difflib`); offsets refer to the step's input; adjacent edits are merged. 20,000 characters: 59 s before, 0.014 s after.
 - **`enable`/`disable`:** a bare string raises `TypeError` instead of being split into characters.
 - **Generator:** emits lowercase escapes, so its output is byte-identical to the committed (ruff-formatted) file; a reverse test checks nothing selectable is missing.
+
+## ADR-0017: Quranic marks in the search profile (2026-12-07, maintainer decision)
+
+- **Decision (maintainer):** `search` removes Uthmani recitation marks and Quranic pause marks, as two separate, lossy, toggleable steps, so Uthmani text matches plain spelling. `quran-safe` is unchanged.
+  - `strip_quranic_recitation_marks` (16): U+06DC, 06DF, 06E0, 06E1, 06E2, 06E3, 06E4, 06E5, 06E6, 06E7, 06E8, 06ED, 08F0, 08F1, 08F2, 08F3.
+  - `strip_quranic_pause_marks` (9): U+06D6-06DB, 06EA, 06EB, 06EC.
+  - Kept: U+06DD end of ayah, U+06DE rub el hizb, U+06E9 place of sajdah (symbols, not marks); U+08CA-08EF and U+08F4-08FF (marks for other languages).
+- **Open:** the maintainer reviewed the list from UCD names and uses; the exact use of U+06E8 (small high noon) was flagged as uncertain by the engineer.

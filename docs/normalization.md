@@ -30,7 +30,7 @@ mixing them silently hurts retrieval.
 | `quran-safe` | `strip_bidi_controls` | Quranic or other text where no letter or mark may change. |
 | `display` | `map_presentation_forms`, `strip_stray_bidi_controls` | Text shown to people. Nothing lossy. |
 | `embedding` | `map_presentation_forms`, `strip_tatweel`, `strip_bidi_controls` | Text sent to an embedding model. Light: models were trained on natural text. |
-| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
+| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_quranic_recitation_marks`, `strip_quranic_pause_marks`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
 
 `teh_marbuta_to_heh` and `alef_maqsura_to_yeh` are available but **off in every
 profile**; turn them on with `enable=[...]` if you need them.
@@ -46,6 +46,8 @@ same result.
 | `map_presentation_forms` | no* | Maps Arabic presentation forms (U+FB50–FDFF, U+FE70–FEFF), which PDFs often contain instead of real letters, to base letters. Uses an explicit table generated from the Unicode Character Database 18.0.0: 712 code points. A lam-alef ligature becomes two letters, lam then alef. |
 | `strip_tatweel` | no* | Removes tatweel (kashida) U+0640, a purely visual elongation: `مــحمد` → `محمد`. |
 | `strip_harakat` | **yes** | Removes the harakat U+064B–0652 (fathatan, dammatan, kasratan, fatha, damma, kasra, shadda, sukun) and superscript alef U+0670: `مُحَمَّد` → `محمد`, `هٰذا` → `هذا`. |
+| `strip_quranic_recitation_marks` | **yes** | Removes 16 Uthmani recitation marks attached to letters: Uthmani sukun U+06E1, open tanween U+08F0–08F2, small madd letters U+06E5–06E7 and U+08F3, small high madda U+06E4, the silent-letter zeros U+06DF/06E0, the iqlab meem U+06E2/06ED, small seen U+06DC/06E3 and small high noon U+06E8. Lets Uthmani text match plain spelling in search. |
+| `strip_quranic_pause_marks` | **yes** | Removes the Quranic pause (waqf) marks attached to letters, U+06D6–06DB and U+06EA–06EC. |
 | `strip_bidi_controls` | no* | Removes all 12 bidi controls: LRM U+200E, RLM U+200F, ALM U+061C, U+202A–202E, U+2066–2069. |
 | `strip_stray_bidi_controls` | no | Removes only bidi controls that have no effect on display (see below). |
 | `unify_alef` | **yes** | Maps `أ إ آ ٱ` (U+0623, 0625, 0622, 0671), and alef followed by combining maddah/hamza marks (U+0653–0655, also after harakat, as in canonical NFD order), to bare alef `ا`. Harakat are kept. |
@@ -75,8 +77,10 @@ same result.
   Persian (`می‌خواهم`), and ZWJ builds emoji sequences.
 - **Hamza and madda marks** U+0653–0655 are not harakat. Only `unify_alef`
   removes them, and only after an alef.
-- **Marks for other languages** U+0656–065F and **Quranic annotation marks**
-  U+06D6–06ED are not removed by any step.
+- **Marks for other languages** (U+0656–065F, most of U+08CA–08FF) are not removed
+  by any step. Quranic marks are removed only by the two `strip_quranic_*` steps
+  (in `search` only, never in `quran-safe`); the separate symbols end of ayah
+  U+06DD, rub el hizb U+06DE and place of sajdah U+06E9 are always kept.
 - **Presentation forms not mapped** (19, listed in `dhad/_unicode/tables.py`):
   spacing harakat such as U+FE70, the shadda ligatures U+FC5E–FC63, the phrase
   ligatures U+FDFA (ﷺ) and U+FDFB, whose expansion contains spaces, the Quranic

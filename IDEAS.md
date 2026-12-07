@@ -8,6 +8,5 @@ Ideas that came up outside the current phase. Not commitments.
 - `drop_hamza` step (e.g. ؤ→و, ئ→ي, standalone ء): the brief lists it as an example lossy step, but the exact mapping is a linguistic decision for the maintainer. Not implemented in Phase 1.
 - Canonical composition/ordering of Arabic marks (NFC-like, Arabic only), so text with the same marks in a different order compares equal when harakat are kept.
 - Optional mapping of Arabic punctuation and separators (٫ ٬ ٪ ، ؛ ؟) to ASCII for search.
-- Optional step to strip Quranic annotation marks U+06D6-06ED (off everywhere; never in quran-safe).
 - Strip a leading BOM U+FEFF.
 - Persian/Urdu (`fa`, `ur`) profiles: ی/ي and ک/ك unification, ZWNJ-aware rules.

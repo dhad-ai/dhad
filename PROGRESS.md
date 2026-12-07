@@ -27,8 +27,9 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] docs/normalization.md; every example is a test (tests/test_docs_examples.py)
 - [x] Guard against invisible characters in source (ADR-0015)
 - [x] Second fresh review: 9 findings fixed (ADR-0016); explain() linear (20k chars: 59 s -> 0.014 s)
-- [ ] Maintainer verifies the strip_harakat set (ADR-0013) and the docs' Arabic examples
-- [ ] Freeze the public API with maintainer sign-off
+- [x] Maintainer decision: search strips Uthmani recitation + pause marks (ADR-0017)
+- [x] Public API frozen with maintainer sign-off (2026-12-07): normalize, explain, profiles, steps, StepChange, Change, StepInfo, ProfileError
+- [ ] Maintainer verifies the docs' Arabic examples by eye (docs/normalization.md)
 - [ ] Prepare 0.0.1a1 alpha release (README marked alpha); publish only on approval
 
 ## Phase 2: order repair

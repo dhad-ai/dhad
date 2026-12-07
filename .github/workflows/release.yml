@@ -1,0 +1,108 @@
+name: Release
+
+# Runs when a version tag (v0.0.1a1, v0.1.0, ...) is pushed. Publishes with PyPI
+# Trusted Publishing (OIDC): no API tokens are stored anywhere.
+#   1. build and check that the tag matches the package version
+#   2. publish to TestPyPI
+#   3. install from TestPyPI in a clean environment and run the README quickstart
+#   4. publish to PyPI, only after a maintainer approves the "pypi" environment
+# Setup steps for the maintainer are in RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: tag must match the package version
+        id: version
+        run: |
+          version=$(uv run --no-project python -c "import runpy; print(runpy.run_path('src/dhad/_version.py')['__version__'])")
+          echo "package version: $version, tag: $GITHUB_REF_NAME"
+          test "v$version" = "$GITHUB_REF_NAME"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: uv build
+      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/dhad/
+    permissions:
+      id-token: write # OIDC token for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ dist/*
+
+  smoke-test:
+    needs: [build, testpypi]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          activate-environment: true
+      - name: install from TestPyPI into a clean environment
+        shell: bash
+        run: |
+          # TestPyPI can take a moment to serve a new upload.
+          for attempt in 1 2 3 4 5 6; do
+            if uv pip install --no-cache --index-url https://test.pypi.org/simple/ "dhad==${{ needs.build.outputs.version }}"; then
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
+      - name: README quickstart against the installed package
+        shell: bash
+        run: |
+          python -c "import dhad; print(dhad.__version__, dhad.__file__)"
+          python scripts/run_readme_quickstart.py README.md
+
+  pypi:
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi # protected: requires the maintainer's approval in GitHub
+      url: https://pypi.org/project/dhad/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv publish --trusted-publishing always dist/*

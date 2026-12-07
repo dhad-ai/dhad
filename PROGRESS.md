@@ -30,7 +30,9 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Maintainer decision: search strips Uthmani recitation + pause marks (ADR-0017)
 - [x] Public API frozen with maintainer sign-off (2026-12-07): normalize, explain, profiles, steps, StepChange, Change, StepInfo, ProfileError
 - [ ] Maintainer verifies the docs' Arabic examples by eye (docs/normalization.md)
-- [ ] Prepare 0.0.1a1 alpha release (README marked alpha); publish only on approval
+- [x] Prepare 0.0.1a1 alpha: README (alpha, quickstart checked by test), CHANGELOG, release workflow (TestPyPI -> smoke test -> approved PyPI), RELEASING.md
+- [ ] Maintainer: PyPI + TestPyPI accounts, pending publishers, GitHub environments (RELEASING.md)
+- [ ] Maintainer approves pushing tag v0.0.1a1
 
 ## Phase 2: order repair
 - [ ] not started

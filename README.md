@@ -2,9 +2,73 @@
 
 Arabic-correct text for AI pipelines. One line.
 
-> **Status: pre-alpha, under construction. Nothing here is usable yet.**
-> The design is in [docs/DESIGN.md](docs/DESIGN.md) and progress is in [PROGRESS.md](PROGRESS.md).
+> **Alpha (0.0.1a1).** Only text normalization is available so far. Loading PDFs,
+> repairing reversed text, chunking and token reports are planned, not built.
+> The API of `normalize()` and `explain()` is stable; everything else may change.
+
+## Install
+
+```sh
+pip install dhad
+```
+
+Pure Python, no dependencies, Python 3.10 or newer.
+
+## Quickstart
+
+```python
+import dhad
+
+# PDFs often contain presentation forms instead of real letters
+print(dhad.normalize("ﺍﻟﻌﺮﺑﻴﺔ", "display"))
+
+# For keyword search: drop harakat and tatweel, unify alef, ASCII digits
+print(dhad.normalize("أَحْمَــد ١٤٤٦", "search"))
+
+# Turn any single step off (or on)
+print(dhad.normalize("أَحْمَد", "search", disable=["strip_harakat"]))
+
+# See exactly what each step changed
+for step in dhad.explain("أَحْمَد", "search"):
+    if step.changed:
+        print(step.step, len(step.changes))
+```
+
+Output:
+
+```text
+العربية
+احمد 1446
+اَحْمَد
+strip_harakat 3
+unify_alef 1
+```
+
+## Profiles
+
+There is no default: you always name the profile, and you should use the **same
+profile for your index and your queries**.
+
+| Profile | For | Lossy |
+|---|---|---|
+| `display` | text shown to people: presentation forms to letters, stray bidi controls removed | no |
+| `embedding` | text sent to an embedding model: display + tatweel and all bidi controls removed | no |
+| `search` | keyword/BM25 indexes and their queries: embedding + harakat, Quranic marks, alef variants, Arabic-Indic digits | **yes** |
+| `quran-safe` | text where no letter or mark may change: only bidi controls removed | no |
+
+`dhad.profiles()` lists the steps of each profile and `dhad.steps()` describes
+every step. The full reference, including what each lossy step costs, is in
+[docs/normalization.md](docs/normalization.md).
+
+## What dhad does not do (yet)
+
+- It does not load PDFs or images, repair reversed (visual-order) Arabic, chunk
+  text or count tokens. These are planned for 0.1.0.
+- It does not stem, lemmatize, add diacritics, translate or identify dialects.
+- It does not apply blanket Unicode NFKC.
+- Only Arabic (`language="ar"`) is supported. Persian and Urdu are planned.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Character tables are
+derived from the Unicode Character Database under the Unicode License v3.

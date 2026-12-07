@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.0.1a1] - unreleased
+
+First alpha, to make dhad installable with working code. Only normalization is
+included.
+
+### Added
+
+- `dhad.normalize(text, profile)` with four profiles: `display`, `embedding`,
+  `search` and `quran-safe`. No default profile.
+- Eleven named steps, each toggleable with `enable=` / `disable=`, run in one
+  global order. Lossy steps are marked and documented.
+- `dhad.explain()`: what each step changed, in linear time.
+- `dhad.profiles()` and `dhad.steps()` to inspect profiles and steps.
+- Presentation-form mapping from a table generated from the Unicode Character
+  Database 18.0.0 (712 code points, 19 documented exceptions).
+- Documentation: `docs/normalization.md`.
+
+[Unreleased]: https://github.com/dhad-ai/dhad/compare/v0.0.1a1...HEAD
+[0.0.1a1]: https://github.com/dhad-ai/dhad/releases/tag/v0.0.1a1

@@ -14,7 +14,8 @@ UNICODEDATA_SHA256 = "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009e
 # Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFF) mapped to their base
 # characters. Rule (DECISIONS.md ADR-0012): the decomposition is positional
 # (<isolated>, <initial>, <medial>, <final>), the general category is Lo, and
-# the decomposition contains no U+0020. 714 entries.
+# the decomposition contains no U+0020; Quranic stop signs are excluded.
+# 712 entries.
 PRESENTATION_FORMS: dict[int, str] = {
     0xFB50: "\u0671",  # ALEF WASLA ISOLATED FORM
     0xFB51: "\u0671",  # ALEF WASLA FINAL FORM
@@ -589,8 +590,6 @@ PRESENTATION_FORMS: dict[int, str] = {
     0xFDC5: "\u0635\u0645\u0645",  # SAD WITH MEEM WITH MEEM INITIAL FORM
     0xFDC6: "\u0633\u062e\u064a",  # SEEN WITH KHAH WITH YEH FINAL FORM
     0xFDC7: "\u0646\u062c\u064a",  # NOON WITH JEEM WITH YEH FINAL FORM
-    0xFDF0: "\u0635\u0644\u06d2",  # SALLA USED AS KORANIC STOP SIGN ISOLATED FORM
-    0xFDF1: "\u0642\u0644\u06d2",  # QALA USED AS KORANIC STOP SIGN ISOLATED FORM
     0xFDF2: "\u0627\u0644\u0644\u0647",  # ALLAH ISOLATED FORM
     0xFDF3: "\u0627\u0643\u0628\u0631",  # AKBAR ISOLATED FORM
     0xFDF4: "\u0645\u062d\u0645\u062f",  # MOHAMMAD ISOLATED FORM
@@ -733,7 +732,7 @@ PRESENTATION_FORMS: dict[int, str] = {
 }
 
 # Code points with a positional decomposition that are deliberately NOT mapped,
-# with the reason. 17 entries.
+# with the reason. 19 entries.
 PRESENTATION_FORMS_UNMAPPED: dict[int, str] = {
     0xFC5E: "decomposition contains U+0020",  # SHADDA WITH DAMMATAN ISOLATED FORM
     0xFC5F: "decomposition contains U+0020",  # SHADDA WITH KASRATAN ISOLATED FORM
@@ -741,6 +740,8 @@ PRESENTATION_FORMS_UNMAPPED: dict[int, str] = {
     0xFC61: "decomposition contains U+0020",  # SHADDA WITH DAMMA ISOLATED FORM
     0xFC62: "decomposition contains U+0020",  # SHADDA WITH KASRA ISOLATED FORM
     0xFC63: "decomposition contains U+0020",  # SHADDA WITH SUPERSCRIPT ALEF ISOLATED FORM
+    0xFDF0: "Quranic stop sign",  # SALLA USED AS KORANIC STOP SIGN ISOLATED FORM
+    0xFDF1: "Quranic stop sign",  # QALA USED AS KORANIC STOP SIGN ISOLATED FORM
     0xFDFA: "decomposition contains U+0020",  # SALLALLAHOU ALAYHE WASALLAM
     0xFDFB: "decomposition contains U+0020",  # JALLAJALALOUHOU
     0xFDFC: "general category Sc",  # RIAL SIGN

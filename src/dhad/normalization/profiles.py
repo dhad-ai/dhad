@@ -29,10 +29,11 @@ class StepInfo:
 class Step:
     info: StepInfo
     func: Callable[[str], str]
+    edits: Callable[[str], list[s.Edit]]
 
 
 def _step(func: Callable[[str], str], *, lossy: bool, summary: str) -> Step:
-    return Step(StepInfo(func.__name__, lossy, summary), func)
+    return Step(StepInfo(func.__name__, lossy, summary), func, s.EDITS[func.__name__])
 
 
 # The global order. Reasons: presentation forms are mapped first because they
@@ -113,6 +114,9 @@ def resolve(
         raise ProfileError(f"choose a normalization profile: {choices}")
     if profile not in named:
         raise ProfileError(f"unknown profile {profile!r}; choose one of: {choices}")
+    for label, names in (("enable", enable), ("disable", disable)):
+        if isinstance(names, str):
+            raise TypeError(f"{label} must be a list of step names, not a str: [{names!r}]")
     known = {step.info.name for step in ordered}
     enabled, disabled = set(enable), set(disable)
     for name in sorted(enabled | disabled):

@@ -56,8 +56,10 @@ def render(version: str, sha256: str, rows: list[tuple[int, str, str, list[str]]
             unmapped.append(f'    0x{cp:04X}: "decomposition contains U+0020",  # {short(name)}')
         elif category != "Lo":
             unmapped.append(f'    0x{cp:04X}: "general category {category}",  # {short(name)}')
+        elif "STOP SIGN" in name:  # e.g. U+FDF0/FDF1: a pause mark, not a word (ADR-0016)
+            unmapped.append(f'    0x{cp:04X}: "Quranic stop sign",  # {short(name)}')
         else:
-            value = "".join(f"\\u{t}" for t in targets)
+            value = "".join(f"\\u{t.lower()}" for t in targets)  # ruff format style
             mapped.append(f'    0x{cp:04X}: "{value}",  # {short(name)}')
 
     return f'''"""Unicode tables for dhad. GENERATED FILE: do not edit by hand.
@@ -76,7 +78,8 @@ UNICODEDATA_SHA256 = "{sha256}"
 # Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFF) mapped to their base
 # characters. Rule (DECISIONS.md ADR-0012): the decomposition is positional
 # (<isolated>, <initial>, <medial>, <final>), the general category is Lo, and
-# the decomposition contains no U+0020. {len(mapped)} entries.
+# the decomposition contains no U+0020; Quranic stop signs are excluded.
+# {len(mapped)} entries.
 PRESENTATION_FORMS: dict[int, str] = {{
 {chr(10).join(mapped)}
 }}

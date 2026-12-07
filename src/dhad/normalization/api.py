@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import difflib
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -13,7 +12,12 @@ __all__ = ["Change", "StepChange", "explain", "normalize"]
 
 @dataclass(frozen=True, slots=True)
 class Change:
-    """One edit: ``old`` at code-point offset ``start`` of the step's input became ``new``."""
+    """One edit made by a step.
+
+    ``old`` at code-point offset ``start`` of *that step's input* (``StepChange.before``,
+    not the original text) became ``new``. Adjacent edits are merged, so each
+    ``Change`` is a maximal run of changed characters.
+    """
 
     start: int
     old: str
@@ -74,13 +78,17 @@ def normalize(
     return text
 
 
-def _changes(before: str, after: str) -> tuple[Change, ...]:
-    matcher = difflib.SequenceMatcher(a=before, b=after, autojunk=False)
-    return tuple(
-        Change(i1, before[i1:i2], after[j1:j2])
-        for tag, i1, i2, j1, j2 in matcher.get_opcodes()
-        if tag != "equal"
-    )
+def _changes(text: str, edits: list[tuple[int, int, str]]) -> tuple[Change, ...]:
+    """Merge a step's sorted, non-overlapping edits into maximal runs. Linear time."""
+    runs: list[tuple[int, int, list[str]]] = []  # (start, end, replacement parts)
+    for start, end, new in edits:
+        if runs and runs[-1][1] == start:
+            first, _, parts = runs[-1]
+            parts.append(new)
+            runs[-1] = (first, end, parts)
+        else:
+            runs.append((start, end, [new]))
+    return tuple(Change(start, text[start:end], "".join(parts)) for start, end, parts in runs)
 
 
 def explain(
@@ -99,7 +107,7 @@ def explain(
     report = []
     for step in _plan(text, profile, language, enable, disable):
         after = step.func(text)
-        changes = _changes(text, after) if after != text else ()
+        changes = _changes(text, step.edits(text)) if after != text else ()
         report.append(StepChange(step.info.name, text, after, changes))
         text = after
     return tuple(report)

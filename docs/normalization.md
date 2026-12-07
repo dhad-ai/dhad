@@ -138,10 +138,14 @@ Arabic and Unicode decides how it is encoded. Quranic orthography (Uthmani
 marks) is outside the Academy's dictionaries; those choices were made by the
 maintainer and are recorded in DECISIONS.md (ADR-0017).
 
-**Status:** the linguistic statements on this page have not yet been checked
-against the Academy's standards, because their text could not be read
-programmatically (2026-12-07). Until that check is done, the maintainer's
-review is the authority. dhad is an independent project and is not affiliated
+**Status (2026-12-07):** dhad has been compared with the Academy's section on
+supporting Arabic in software (معايير دعم اللُّغة العربية في التطبيقات الحاسوبية):
+no conflict was found, and its standard on text cleaning before training
+(remove diacritics only when the purpose calls for it, and decide the purpose
+first) matches dhad's design. The full comparison is in
+[STANDARDS_ALIGNMENT.md](STANDARDS_ALIGNMENT.md). The individual step choices
+and the word meanings in the examples are not covered by that section; for
+those the maintainer's review is the authority. dhad is an independent project and is not affiliated
 with or endorsed by the Academy.
 
 ## Unicode version

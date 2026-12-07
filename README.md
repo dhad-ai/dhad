@@ -65,14 +65,15 @@ every step. The full reference, including what each lossy step costs, is in
 dhad's primary reference for Arabic correctness is the
 [King Salman Global Academy for Arabic Language](https://ksaa.gov.sa/)
 (مجمع الملك سلمان العالمي للغة العربية); Unicode is the reference for encoding.
-See [docs/normalization.md](docs/normalization.md#reference-for-arabic-correctness).
+Our comparison with the Academy's *Arabic Computational Linguistics Standards* is in
+[docs/STANDARDS_ALIGNMENT.md](docs/STANDARDS_ALIGNMENT.md).
 dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
 - It does not load PDFs or images, repair reversed (visual-order) Arabic, chunk
   text or count tokens. These are planned for 0.1.0.
-- It does not stem, lemmatize, add diacritics, translate or identify dialects.
+- It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
 - Only Arabic (`language="ar"`) is supported. Persian and Urdu are planned.
 

@@ -10,3 +10,4 @@ Ideas that came up outside the current phase. Not commitments.
 - Optional mapping of Arabic punctuation and separators (٫ ٬ ٪ ، ؛ ؟) to ASCII for search.
 - Strip a leading BOM U+FEFF.
 - Persian/Urdu (`fa`, `ur`) profiles: ی/ي and ک/ك unification, ZWNJ-aware rules.
+- Search with inflections and synonyms (KSGAAL standard, section سابعًا "استعمال خصائص العربية في البحث"): an optional stemming/lemmatization adapter. Any processor (e.g. Farasa) needs a license review first: no copyleft or non-commercial licenses.

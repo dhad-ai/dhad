@@ -37,7 +37,7 @@ src/dhad/
   types.py           frozen dataclasses: Document, Page, Issue, Chunk, ... (section 4)
   _unicode/          generated, pinned character tables + generator script output
     tables.py        presentation-form map, joining types, bidi classes, mirroring
-  normalize/
+  normalization/     (not `normalize/`: see ADR-0014)
     steps.py         one small pure function per step (str -> str)
     profiles.py      Step + Profile registry, keyed by (language, name)
     api.py           normalize(), explain()

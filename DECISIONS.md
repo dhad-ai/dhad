@@ -93,3 +93,8 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 
 - **Decision:** the implementation lives in `dhad.normalization`; `dhad.normalize` is the function.
 - **Reason:** a subpackage and a function with the same name on the `dhad` namespace shadow each other depending on import order.
+
+## ADR-0015: No invisible characters in Python source (2026-12-07)
+
+- **Decision:** Python files must not contain bidi controls, zero-width characters, combining marks or other invisible code points; write them as Unicode escape sequences instead. Enforced by ruff PLE2502/PLE2510-2515 and by `scripts/escape_invisible.py --check` (pre-commit and CI). Visible Arabic letters in strings and comments are allowed.
+- **Reason:** invisible characters make source display differently from what runs ("Trojan Source", CVE-2021-42574), and an Arabic text library handles exactly these characters. Found when the editor tooling turned escapes into literal characters during Phase 1.

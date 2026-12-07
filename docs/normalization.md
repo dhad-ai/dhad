@@ -1,0 +1,109 @@
+# Normalization
+
+`dhad.normalize(text, profile)` cleans Arabic text with a named **profile**: a
+fixed set of small, documented **steps**. Every step can be turned on or off on
+its own, every profile is idempotent (`normalize(normalize(x)) == normalize(x)`),
+and `dhad.explain()` shows exactly what each step changed.
+
+```python
+import dhad
+
+dhad.normalize("ﺍﻟﻌﺮﺑﻴﺔ", "display")         # presentation forms -> "العربية"
+dhad.normalize("مُحَمَّد", "search")            # -> "محمد"
+dhad.normalize(text, "search", disable=["strip_harakat"])
+dhad.normalize(text, "search", enable=["teh_marbuta_to_heh"])
+
+dhad.profiles()   # {"search": ("map_presentation_forms", ...), ...}
+dhad.steps()      # name, lossy flag and summary of every step
+dhad.explain("مـد", "embedding")   # one StepChange per step, with the edits
+```
+
+There is **no default profile**: `dhad.normalize(text)` raises `ProfileError`
+listing the choices. Use the **same profile for your index and your queries**;
+mixing them silently hurts retrieval.
+
+## Profiles
+
+| Profile | Steps (in order) | Use it for |
+|---|---|---|
+| `quran-safe` | `strip_bidi_controls` | Quranic or other text where no letter or mark may change. |
+| `display` | `map_presentation_forms`, `strip_stray_bidi_controls` | Text shown to people. Nothing lossy. |
+| `embedding` | `map_presentation_forms`, `strip_tatweel`, `strip_bidi_controls` | Text sent to an embedding model. Light: models were trained on natural text. |
+| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
+
+`teh_marbuta_to_heh` and `alef_maqsura_to_yeh` are available but **off in every
+profile**; turn them on with `enable=[...]` if you need them.
+
+Steps always run in one global order (the order of the table below), whatever
+profile or `enable`/`disable` you use, so the same set of steps always gives the
+same result.
+
+## Steps
+
+| Step | Lossy | What it does |
+|---|---|---|
+| `map_presentation_forms` | no* | Maps Arabic presentation forms (U+FB50–FDFF, U+FE70–FEFF), which PDFs often contain instead of real letters, to base letters. Uses an explicit table generated from the Unicode Character Database 18.0.0: 714 code points. A lam-alef ligature becomes two letters, lam then alef. |
+| `strip_tatweel` | no* | Removes tatweel (kashida) U+0640, a purely visual elongation: `مــحمد` → `محمد`. |
+| `strip_harakat` | **yes** | Removes the harakat U+064B–0652 (fathatan, dammatan, kasratan, fatha, damma, kasra, shadda, sukun) and superscript alef U+0670: `مُحَمَّد` → `محمد`, `هٰذا` → `هذا`. |
+| `strip_bidi_controls` | no* | Removes all 12 bidi controls: LRM U+200E, RLM U+200F, ALM U+061C, U+202A–202E, U+2066–2069. |
+| `strip_stray_bidi_controls` | no | Removes only bidi controls that have no effect on display (see below). |
+| `unify_alef` | **yes** | Maps `أ إ آ ٱ` (U+0623, 0625, 0622, 0671), and the same letters written as alef + combining maddah/hamza (U+0653–0655), to bare alef `ا`. |
+| `teh_marbuta_to_heh` | **yes** | `ة` → `ه`. Off in every profile. |
+| `alef_maqsura_to_yeh` | **yes** | `ى` → `ي`. Off in every profile. |
+| `digits_to_ascii` | no* | Arabic-Indic digits U+0660–0669 and Persian/Urdu digits U+06F0–06F9 → `0`–`9`: `١٤٤٦` → `1446`. Separators such as `٫` U+066B and `٪` U+066A are not changed. |
+
+\* Not lossy for meaning, but the original code points cannot be recovered.
+
+### What the lossy steps cost
+
+- **`strip_harakat`** merges words that differ only in vowels: `عَلِم` (he knew),
+  `عِلْم` (knowledge) and `عَلَم` (flag) all become `علم`. This is usually what
+  you want for search, because most real text has no harakat and queries rarely
+  do. It is wrong when the vowels carry the meaning you need (Quranic, poetic or
+  pedagogical text).
+- **`unify_alef`** merges `أ`, `إ`, `آ`, `ٱ` and `ا`. Writers use them
+  inconsistently, so unifying helps recall, but it loses the hamza and can merge
+  distinct words (`أمل` hope, `آمل` I hope).
+- **`teh_marbuta_to_heh`** and **`alef_maqsura_to_yeh`** fix common spelling
+  variation (`مدرسة`/`مدرسه`, `مصطفى`/`مصطفي`) but merge real distinctions
+  (`على` on / `علي` Ali). That is why they are off by default.
+
+### What is deliberately left alone
+
+- **ZWNJ U+200C and ZWJ U+200D** are never removed: ZWNJ carries meaning in
+  Persian (`می‌خواهم`), and ZWJ builds emoji sequences.
+- **Hamza and madda marks** U+0653–0655 are not harakat. Only `unify_alef`
+  removes them, and only after an alef.
+- **Marks for other languages** U+0656–065F and **Quranic annotation marks**
+  U+06D6–06ED are not removed by any step.
+- **Presentation forms not mapped** (17, listed in `dhad/_unicode/tables.py`):
+  spacing harakat such as U+FE70, the shadda ligatures U+FC5E–FC63, the phrase
+  ligatures U+FDFA (ﷺ) and U+FDFB, whose expansion contains spaces, and the rial
+  sign U+FDFC, a currency symbol. Code points in those blocks that are not
+  presentation forms (U+FEFF, the ornate parentheses U+FD3E/FD3F, symbols,
+  noncharacters) are not touched either.
+- dhad does **not** apply blanket Unicode NFKC: it would expand ﷺ into a
+  phrase, turn ﷼ into letters and change non-Arabic text.
+
+### Stray bidi controls
+
+`display` keeps bidi controls that can change how mixed Arabic/English text is
+shown, and removes only those that provably do nothing under the Unicode
+Bidirectional Algorithm (UAX #9):
+
+- a PDF U+202C with no open embedding to close (UAX #9 rule X7 ignores it);
+- an embedding or override initiator (U+202A, 202B, 202D, 202E) immediately
+  followed by its PDF (an empty embedding);
+- repeats of the same mark (`LRM LRM` → `LRM`).
+
+Everything else is kept: unmatched initiators, unmatched PDIs and empty isolate
+pairs can all change how neighbouring characters are displayed. Pairing
+restarts at each paragraph separator (newline, U+2029, ...), as in UAX #9.
+`embedding` and `search` remove all bidi controls, because they carry no meaning
+for a model or an index.
+
+## Unicode version
+
+Character tables are generated from the Unicode Character Database **18.0.0**
+by `scripts/gen_unicode_tables.py` and committed, so results are the same on
+every supported Python version (each Python ships a different Unicode version).

@@ -60,7 +60,8 @@ def rewrite(source: str) -> str:
             if new != tok.string:
                 begin = line_starts[tok.start[0] - 1] + tok.start[1]
                 finish = line_starts[tok.end[0] - 1] + tok.end[1]
-                assert source[begin:finish] == tok.string
+                if source[begin:finish] != tok.string:  # offsets must match the token
+                    raise RuntimeError(f"offset mismatch at line {tok.start[0]}")
                 edits.append((begin, finish, new))
     for begin, finish, new in reversed(edits):
         source = source[:begin] + new + source[finish:]

@@ -18,11 +18,14 @@ arabic_text = st.text(
         st.characters(min_codepoint=0x0600, max_codepoint=0x06FF),
         st.characters(min_codepoint=0xFB50, max_codepoint=0xFDFF),
         st.characters(min_codepoint=0xFE70, max_codepoint=0xFEFF),
+        st.characters(min_codepoint=0x0870, max_codepoint=0x08FF),  # Arabic Extended-A/B
+        # every bidi paragraph separator (class B) besides the newline below
+        st.sampled_from([chr(c) for c in (0x0D, 0x1C, 0x1D, 0x1E, 0x85, 0x2029)]),
         st.sampled_from(BIDI + "\u200c\u200d\ufeff"),
         st.sampled_from("abcXYZ 0123456789/.,:%()[]«»-\n"),
         st.sampled_from(["\U0001f469", "\U0001f4bb", "\U0001f1f8"]),
     ),
-    max_size=40,
+    max_size=80,
 )
 
 
@@ -32,12 +35,28 @@ def test_every_profile_is_idempotent(text: str, profile: str) -> None:
     assert dhad.normalize(once, profile) == once
 
 
+DISPLAY = set(dhad.profiles()["display"])
+
+
 @given(arabic_text, st.sets(st.sampled_from(STEP_NAMES)))
-def test_any_combination_of_steps_is_idempotent(text: str, enabled: set[str]) -> None:
-    # quran-safe enables one step; add any others on top.
-    extra = sorted(enabled - {"strip_bidi_controls"})
-    once = dhad.normalize(text, "quran-safe", enable=extra)
-    assert dhad.normalize(once, "quran-safe", enable=extra) == once
+def test_any_combination_of_steps_is_idempotent(text: str, wanted: set[str]) -> None:
+    # Reach any set of steps, including the empty set, from the display profile.
+    enable, disable = sorted(wanted - DISPLAY), sorted(DISPLAY - wanted)
+    once = dhad.normalize(text, "display", enable=enable, disable=disable)
+    assert dhad.normalize(once, "display", enable=enable, disable=disable) == once
+
+
+@given(arabic_text)
+def test_each_steps_edits_reproduce_its_output(text: str) -> None:
+    for name in STEP_NAMES:
+        out, cursor = [], 0
+        for start, end, new in s.EDITS[name](text):
+            assert start >= cursor, name  # sorted, non-overlapping
+            out.append(text[cursor:start])
+            out.append(new)
+            cursor = end
+        out.append(text[cursor:])
+        assert "".join(out) == getattr(s, name)(text), name
 
 
 @given(arabic_text)

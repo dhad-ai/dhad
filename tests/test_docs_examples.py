@@ -39,3 +39,17 @@ def test_documented_explain_example() -> None:
         ("strip_tatweel", True),
         ("strip_bidi_controls", False),
     ]
+
+
+def test_documented_toggles_and_listings() -> None:
+    text = "م\u064fح\u064eم\u0651\u064eد"  # muhammad with harakat
+    assert dhad.normalize(text, "search", disable=["strip_harakat"]) == text
+    assert set(dhad.profiles()) == {"display", "embedding", "search", "quran-safe"}
+    assert {st.name for st in dhad.steps()} >= set(dhad.profiles()["search"])
+
+
+def test_documented_stray_and_ligature_behaviour() -> None:
+    lrm = "\u200e"
+    assert dhad.normalize("a" + lrm + lrm + "b", "display") == "a" + lrm + "b"  # LRM LRM -> LRM
+    assert dhad.normalize("ﻻ", "display") == "لا"  # lam-alef -> lam, alef
+    assert dhad.normalize("ﷰ", "search") == "ﷰ"  # Quranic stop sign kept

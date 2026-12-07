@@ -45,6 +45,14 @@ def fix_token(tok: tokenize.TokenInfo) -> str:
     return "".join(escape(c) if is_invisible(c) else c for c in text)
 
 
+def find_invisible(source: str) -> list[tuple[int, str]]:
+    """(line number, character) of every invisible character anywhere in the text."""
+    found: list[tuple[int, str]] = []
+    for number, line in enumerate(source.split("\n"), start=1):
+        found.extend((number, ch) for ch in line if is_invisible(ch))
+    return found
+
+
 def rewrite(source: str) -> str:
     # tokenize reads lines split on "\n" only (io.StringIO does not split on
     # U+001C-001E, U+0085 or U+2029, unlike str.splitlines), so offsets come
@@ -76,15 +84,24 @@ def main() -> int:
     status = 0
     for path in args.files:
         source = path.read_text(encoding="utf-8")
+        if args.check:
+            # Scan the raw text, whatever the token type (f-strings, t-strings, code).
+            found = find_invisible(source)
+            if found:
+                status = 1
+                for line, ch in found:
+                    print(f"{path}:{line}: invisible character {escape(ch)}", file=sys.stderr)
+            continue
         fixed = rewrite(source)
         if fixed != source:
+            path.write_text(fixed, encoding="utf-8", newline="")
+            print(f"{path}: escaped")
+        if find_invisible(fixed):
             status = 1
-            if args.check:
-                print(f"{path}: invisible characters in source", file=sys.stderr)
-            else:
-                path.write_text(fixed, encoding="utf-8", newline="")
-                print(f"{path}: escaped")
-    return status if args.check else 0
+            print(
+                f"{path}: invisible characters remain (not in a string or comment)", file=sys.stderr
+            )
+    return status
 
 
 if __name__ == "__main__":

@@ -69,7 +69,14 @@ def test_strip_bidi_controls_keeps_zwj_zwnj_and_bom() -> None:
         ("a" + LRI + PDI + "b", "a" + LRI + PDI + "b"),  # empty isolate acts as a neutral: kept
         ("a" + RLI + PDF + "b" + PDI, "a" + RLI + "b" + PDI),  # PDF cannot close an isolate
         ("a" + RLE + RLI + PDF + PDI + PDF, "a" + RLE + RLI + PDI + PDF),  # PDF inside isolate
-        ("a" + RLE + "\n" + PDF + "b", "a" + RLE + "\nb"),  # pairing resets per paragraph
+        # In plain text this PDF is unmatched (pairing resets per paragraph), but in
+        # HTML/Markdown a newline is whitespace and the PDF closes the RLE: kept.
+        ("a" + RLE + "\n" + PDF + "b", "a" + RLE + "\n" + PDF + "b"),
+        ("a\n" + PDF + "b", "a\nb"),  # unmatched under both readings: removed
+        ("a\u2029" + PDF + "b", "a\u2029b"),
+        ("a" + RLI + "\n" + RLE + PDI + PDF, "a" + RLI + "\n" + RLE + PDI + PDF),
+        ("a" + RLE * 130 + PDF * 130 + "b", "ab"),  # deep nesting past UAX #9's 125 limit
+        ("a" + RLE * 130 + "x" + PDF * 130, "a" + RLE * 130 + "x" + PDF * 130),
         ("x" + ZWNJ + ZWNJ + "y", "x" + ZWNJ + ZWNJ + "y"),  # ZWNJ is not a bidi control
     ],
 )
@@ -98,7 +105,7 @@ def test_strip_harakat_removes_the_eight_harakat_and_superscript_alef() -> None:
 
 def test_strip_harakat_examples() -> None:
     assert s.strip_harakat("م\u064fح\u064eم\u0651\u064eد") == (
-        "محمد"  # م\u064fح\u064eم\u064e\u0651د -> محمد
+        "محمد"  # muhammad with damma, fatha, shadda, fatha -> without
     )
     assert s.strip_harakat("ه\u0670ذا") == "هذا"  # ه\u0670ذا -> هذا
 
@@ -124,7 +131,11 @@ def test_strip_harakat_keeps_hamza_madda_and_quranic_marks(kept: str) -> None:
         ("ا\u0653", "ا"),  # decomposed آ
         ("ا\u0654\u0654", "ا"),  # repeated marks
         ("ؤئ", "ؤئ"),  # ؤ ئ are not alef: untouched
-        ("ا\u064e\u0654", "ا\u064e\u0654"),  # harakah between: untouched here
+        ("ا\u064e\u0654", "ا\u064e"),  # NFD order: harakah first
+        ("أ\u064e\u0654", "ا\u064e"),
+        ("ا\u0654\u064e\u0654", "ا\u064e"),
+        ("ا\u064e", "ا\u064e"),  # harakat alone: untouched
+        ("أإآ", "ااا"),
     ],
 )
 def test_unify_alef(given: str, expected: str) -> None:

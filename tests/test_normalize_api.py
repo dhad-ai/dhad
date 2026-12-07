@@ -88,6 +88,13 @@ def test_step_both_enabled_and_disabled() -> None:
         dhad.normalize("text", "search", enable=["strip_harakat"], disable=["strip_harakat"])
 
 
+def test_enable_disable_reject_a_bare_string() -> None:
+    with pytest.raises(TypeError, match="list of step names"):
+        dhad.normalize("text", "search", disable="strip_harakat")
+    with pytest.raises(TypeError, match="list of step names"):
+        dhad.normalize("text", "search", enable="unify_alef")
+
+
 def test_text_must_be_str() -> None:
     with pytest.raises(TypeError):
         dhad.normalize(b"bytes", "search")  # type: ignore[arg-type]
@@ -181,3 +188,22 @@ def test_explain_change_spans() -> None:
 def test_explain_validates_like_normalize() -> None:
     with pytest.raises(ProfileError):
         dhad.explain("text")
+
+
+def test_explain_merges_adjacent_edits_and_uses_step_input_offsets() -> None:
+    report = {c.step: c for c in dhad.explain("xxأإآ ـأ", "search")}
+    unify = report["unify_alef"]
+    # offsets refer to unify_alef's input, which no longer has the tatweel
+    assert [(c.start, c.old, c.new) for c in unify.changes] == [
+        (2, "أإآ", "ااا"),
+        (6, "أ", "ا"),
+    ]
+
+
+def test_explain_is_linear_time() -> None:
+    import time
+
+    text = ("أ\u064eـ\u200fﻻ١ abc " * 6000)[:60000]
+    start = time.perf_counter()
+    dhad.explain(text, "search")
+    assert time.perf_counter() - start < 5.0  # quadratic diffing took minutes

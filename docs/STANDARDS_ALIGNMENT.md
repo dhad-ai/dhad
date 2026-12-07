@@ -18,8 +18,8 @@ page's own numbering.
 | معايير بناء المنصات الرقمية لتعليم اللغة العربية لغة ثانية (110 standards) | 2026-12-07 | No: e-learning platforms. |
 | **معايير دعم اللُّغة العربية في التطبيقات الحاسوبية** (70 standards) | 2026-12-07 | **Yes**, see below. |
 | معايير بناء المعاجم الرقمية العامة | not yet | Unlikely. |
-| معايير بناء المعاجم المختصة | not yet | Unlikely. |
-| معايير بناء المدونات اللُّغوية | not yet | Likely (corpus cleaning). |
+| معايير بناء المعاجم المختصة (122 standards) | 2026-12-07 | No: dictionary design. Its search standards (prefixes, suffixes, morphological patterns, spelling suggestions) concern dictionary search engines and echo the gap noted below. |
+| **معايير بناء المدونات اللُّغوية** (47 standards) | 2026-12-07 | **Yes**, see below. |
 | معايير توسيم المدونات اللُّغوية العربية | not yet | Possibly. |
 
 ## معايير دعم اللُّغة العربية في التطبيقات الحاسوبية
@@ -35,6 +35,19 @@ page's own numbering.
 | استعمال المرادفات والتصريفات في بحث التطبيق (سابعًا، استعمال خصائص العربية في البحث) | Search should understand synonyms and inflections. | **Not covered.** The `search` profile unifies spelling variants (alef forms, diacritics, digits) but does no stemming, lemmatization or synonym expansion. | Gap, documented in "What dhad does not do" |
 | استعمال المعالجات النصية الشائعة، مثل فراسة وتقسيم (ثامنًا) | Use established Arabic text processors. | dhad does not bundle one. Any integration would first need a license review under dhad's rules (no copyleft or non-commercial licenses in the core). | Not applicable now |
 | التحقُّق من الفواصل العشرية حسب الشائع في البلد (خامسًا، التوطين) | Respect local decimal separators. | `digits_to_ascii` converts digits only and leaves `٫` U+066B and `٬` U+066C unchanged. | Consistent |
+
+## معايير بناء المدونات اللُّغوية
+
+| Standard (section) | What it asks | dhad | Status |
+|---|---|---|---|
+| وضوح الهدف المُحدَّد من بناء المدونة (أولًا) | State the purpose of the corpus before building it. | Same principle as above: a profile must always be named; there is no default. | Aligned |
+| الاتساق في مواد المدونة المُعالَجة (ثالثًا، تنظيف النصوص من الرموز وتوحيد هيكلها) | Apply the same cleaning rules consistently to every item. | Steps always run in one global order, every profile is idempotent (property-tested), and `explain()` shows what changed. `Manifest` (Phase 4) will record the profile and exact step list next to an index and warn when queries are processed differently. | Aligned; Manifest planned |
+| حذف علامات التنسيق الخاصة، مثل HTML (ثالثًا) | Remove markup such as HTML from collected text. | **Not done by dhad.** dhad cleans Arabic text; removing HTML is left to the caller's HTML parser. | Out of scope, documented |
+| توافق الترميز (encoding)؛ التحقق من اتساق الترميز (ثالثًا، استخدام ترميز معياري) | UTF-8, consistent across all items. | UTF-8 throughout; `load()` will flag pages with garbled encoding (Phase 3). | Aligned; detection planned |
+| التحقق من التوافق مع رخصة استخدام المواد اللُّغوية (ثانيًا) | Check the license of every collected text. | Hard rule: real documents are committed only if openly licensed, with source and license in `corpus/MANIFEST.yaml`; private samples are git-ignored. | Aligned |
+| فصل البيانات الوصفية عن مواد المدونة (رابعًا) | Keep metadata separate from the text. | Chunks (Phase 4) will carry page and source metadata as fields, never mixed into the text. | Planned |
+| ترقيم الإصدارات؛ توثيق الإصدارات (رابعًا) | Version and document every release. | Semantic versioning, CHANGELOG, and pinned Unicode data, so a given version always gives the same output. | Aligned |
+| حماية البيانات وضمان خصوصيتها (رابعًا) | Protect data and privacy. | Offline by default, no telemetry, no network calls. | Aligned |
 
 ### What these standards do not settle
 

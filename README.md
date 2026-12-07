@@ -75,6 +75,7 @@ dhad is independent and not endorsed by the Academy.
   text or count tokens. These are planned for 0.1.0.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
+- It does not remove HTML or other markup; use an HTML parser first.
 - Only Arabic (`language="ar"`) is supported. Persian and Urdu are planned.
 
 ## License

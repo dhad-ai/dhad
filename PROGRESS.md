@@ -14,7 +14,7 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] docs/DESIGN.md drafted
 - [x] Fresh-reviewer subagent review; 10 should-fix + 6 nits addressed (ADR-0007 revision, ADR-0009, ADR-0010, DESIGN Q7–Q9)
 - [ ] Maintainer review of docs/DESIGN.md (open questions Q1–Q6)
-- [ ] First CI run on GitHub (after the maintainer creates the repo and approves a push)
+- [x] Repo public at github.com/dhad-ai/dhad; first CI run green: 28/28 jobs (run 47833903603, 2026-12-07)
 
 ## Phase 1: normalize
 

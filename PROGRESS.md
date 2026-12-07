@@ -20,12 +20,13 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 
 - [x] Plan (files: `_unicode/tables.py` + generator, `normalization/{steps,profiles,api}.py`; tests first)
 - [x] Maintainer answers: Q1 search lossy on, Q7 no default profile, Q9 display strips stray controls only (ADR-0011)
-- [x] Unicode tables generated from UCD 18.0.0 and pinned (714 mapped, 17 deliberate exceptions; ADR-0012)
+- [x] Unicode tables generated from UCD 18.0.0 and pinned (712 mapped, 19 deliberate exceptions; ADR-0012, ADR-0016)
 - [x] 9 steps + profile registry with one global order; enable/disable per call
 - [x] explain() with per-step edits
 - [x] Property tests: idempotency (profiles, single steps, random step sets), quran-safe, ZWNJ/ZWJ, explain chain
 - [x] docs/normalization.md; every example is a test (tests/test_docs_examples.py)
 - [x] Guard against invisible characters in source (ADR-0015)
+- [x] Second fresh review: 9 findings fixed (ADR-0016); explain() linear (20k chars: 59 s -> 0.014 s)
 - [ ] Maintainer verifies the strip_harakat set (ADR-0013) and the docs' Arabic examples
 - [ ] Freeze the public API with maintainer sign-off
 - [ ] Prepare 0.0.1a1 alpha release (README marked alpha); publish only on approval

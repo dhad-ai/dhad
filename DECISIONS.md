@@ -98,3 +98,12 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 
 - **Decision:** Python files must not contain bidi controls, zero-width characters, combining marks or other invisible code points; write them as Unicode escape sequences instead. Enforced by ruff PLE2502/PLE2510-2515 and by `scripts/escape_invisible.py --check` (pre-commit and CI). Visible Arabic letters in strings and comments are allowed.
 - **Reason:** invisible characters make source display differently from what runs ("Trojan Source", CVE-2021-42574), and an Arabic text library handles exactly these characters. Found when the editor tooling turned escapes into literal characters during Phase 1.
+
+## ADR-0016: Phase 1 review fixes (2026-12-07)
+
+- **Quranic stop signs:** U+FDF0/FDF1 ("... USED AS KORANIC STOP SIGN") are not mapped; they are pause marks, not words. Generator rule: names containing "STOP SIGN" are excluded. Now 712 mapped, 19 exceptions.
+- **Stray bidi controls and newlines:** a control is removed only if it has no effect both when newlines separate paragraphs (plain text, UAX #9) and when they are whitespace (HTML, Markdown). Single linear pass; also correct past UAX #9's depth limit of 125 (tested at 130).
+- **`unify_alef`:** also handles canonical (NFD) order, where harakat come before hamza (alef, fatha, hamza above). Harakat are kept. The earlier test that expected that spelling to be left alone was wrong and was changed.
+- **`explain()`:** each step reports its own edits in one linear pass (no `difflib`); offsets refer to the step's input; adjacent edits are merged. 20,000 characters: 59 s before, 0.014 s after.
+- **`enable`/`disable`:** a bare string raises `TypeError` instead of being split into characters.
+- **Generator:** emits lowercase escapes, so its output is byte-identical to the committed (ruff-formatted) file; a reverse test checks nothing selectable is missing.

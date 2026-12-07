@@ -19,7 +19,8 @@ dhad.explain("مـد", "embedding")   # one StepChange per step, with the edits
 ```
 
 There is **no default profile**: `dhad.normalize(text)` raises `ProfileError`
-listing the choices. Use the **same profile for your index and your queries**;
+listing the choices (`ProfileError` is also raised for an unknown step or
+language). `enable` and `disable` take a list of step names. Use the **same profile for your index and your queries**;
 mixing them silently hurts retrieval.
 
 ## Profiles
@@ -42,12 +43,12 @@ same result.
 
 | Step | Lossy | What it does |
 |---|---|---|
-| `map_presentation_forms` | no* | Maps Arabic presentation forms (U+FB50–FDFF, U+FE70–FEFF), which PDFs often contain instead of real letters, to base letters. Uses an explicit table generated from the Unicode Character Database 18.0.0: 714 code points. A lam-alef ligature becomes two letters, lam then alef. |
+| `map_presentation_forms` | no* | Maps Arabic presentation forms (U+FB50–FDFF, U+FE70–FEFF), which PDFs often contain instead of real letters, to base letters. Uses an explicit table generated from the Unicode Character Database 18.0.0: 712 code points. A lam-alef ligature becomes two letters, lam then alef. |
 | `strip_tatweel` | no* | Removes tatweel (kashida) U+0640, a purely visual elongation: `مــحمد` → `محمد`. |
 | `strip_harakat` | **yes** | Removes the harakat U+064B–0652 (fathatan, dammatan, kasratan, fatha, damma, kasra, shadda, sukun) and superscript alef U+0670: `مُحَمَّد` → `محمد`, `هٰذا` → `هذا`. |
 | `strip_bidi_controls` | no* | Removes all 12 bidi controls: LRM U+200E, RLM U+200F, ALM U+061C, U+202A–202E, U+2066–2069. |
 | `strip_stray_bidi_controls` | no | Removes only bidi controls that have no effect on display (see below). |
-| `unify_alef` | **yes** | Maps `أ إ آ ٱ` (U+0623, 0625, 0622, 0671), and the same letters written as alef + combining maddah/hamza (U+0653–0655), to bare alef `ا`. |
+| `unify_alef` | **yes** | Maps `أ إ آ ٱ` (U+0623, 0625, 0622, 0671), and alef followed by combining maddah/hamza marks (U+0653–0655, also after harakat, as in canonical NFD order), to bare alef `ا`. Harakat are kept. |
 | `teh_marbuta_to_heh` | **yes** | `ة` → `ه`. Off in every profile. |
 | `alef_maqsura_to_yeh` | **yes** | `ى` → `ي`. Off in every profile. |
 | `digits_to_ascii` | no* | Arabic-Indic digits U+0660–0669 and Persian/Urdu digits U+06F0–06F9 → `0`–`9`: `١٤٤٦` → `1446`. Separators such as `٫` U+066B and `٪` U+066A are not changed. |
@@ -76,10 +77,11 @@ same result.
   removes them, and only after an alef.
 - **Marks for other languages** U+0656–065F and **Quranic annotation marks**
   U+06D6–06ED are not removed by any step.
-- **Presentation forms not mapped** (17, listed in `dhad/_unicode/tables.py`):
+- **Presentation forms not mapped** (19, listed in `dhad/_unicode/tables.py`):
   spacing harakat such as U+FE70, the shadda ligatures U+FC5E–FC63, the phrase
-  ligatures U+FDFA (ﷺ) and U+FDFB, whose expansion contains spaces, and the rial
-  sign U+FDFC, a currency symbol. Code points in those blocks that are not
+  ligatures U+FDFA (ﷺ) and U+FDFB, whose expansion contains spaces, the Quranic
+  stop signs U+FDF0/FDF1 (pause marks, not words), and the rial sign U+FDFC, a
+  currency symbol. Code points in those blocks that are not
   presentation forms (U+FEFF, the ornate parentheses U+FD3E/FD3F, symbols,
   noncharacters) are not touched either.
 - dhad does **not** apply blanket Unicode NFKC: it would expand ﷺ into a
@@ -97,10 +99,20 @@ Bidirectional Algorithm (UAX #9):
 - repeats of the same mark (`LRM LRM` → `LRM`).
 
 Everything else is kept: unmatched initiators, unmatched PDIs and empty isolate
-pairs can all change how neighbouring characters are displayed. Pairing
-restarts at each paragraph separator (newline, U+2029, ...), as in UAX #9.
+pairs can all change how neighbouring characters are displayed. In plain text
+UAX #9 restarts pairing at each paragraph separator (newline, U+2029, ...), but in
+HTML or Markdown a newline is just whitespace; a control is removed only if it has
+no effect under **both** readings.
 `embedding` and `search` remove all bidi controls, because they carry no meaning
 for a model or an index.
+
+## explain()
+
+`dhad.explain(text, profile)` returns one `StepChange` per step that ran, in
+order, with that step's input (`before`), output (`after`) and its `changes`.
+Each `Change` has `start`, `old` and `new`; **`start` is an offset into that
+step's input, not into the original text**, and adjacent edits are merged into
+one `Change`. `explain()` runs in linear time, like `normalize()`.
 
 ## Unicode version
 

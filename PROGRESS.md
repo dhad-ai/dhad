@@ -30,7 +30,7 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Maintainer decision: search strips Uthmani recitation + pause marks (ADR-0017)
 - [x] Public API frozen with maintainer sign-off (2026-12-07): normalize, explain, profiles, steps, StepChange, Change, StepInfo, ProfileError
 - [x] KSGAAL set as primary reference for Arabic correctness (ADR-0018)
-- [ ] Verify docs' linguistic statements against KSGAAL standards / Riyadh Dictionary (sections 1 and 'دعم اللغة العربية في التطبيقات الحاسوبية' reviewed: no conflict, docs/STANDARDS_ALIGNMENT.md; corpus-building and specialized-dictionary sections reviewed too; 'توسيم المدونات' and 'المعاجم العامة' optional)
+- [x] Verify docs' linguistic statements against KSGAAL standards / Riyadh Dictionary (sections 1 and 'دعم اللغة العربية في التطبيقات الحاسوبية' reviewed: no conflict, docs/STANDARDS_ALIGNMENT.md; corpus-building and specialized-dictionary sections reviewed too; remaining two sections out of scope, closed)
 - [ ] Maintainer verifies the docs' Arabic examples by eye (docs/normalization.md)
 - [x] Prepare 0.0.1a1 alpha: README (alpha, quickstart checked by test), CHANGELOG, release workflow (TestPyPI -> smoke test -> approved PyPI), RELEASING.md
 - [ ] Maintainer: PyPI + TestPyPI accounts, pending publishers, GitHub environments (RELEASING.md)

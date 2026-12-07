@@ -60,6 +60,14 @@ profile for your index and your queries**.
 every step. The full reference, including what each lossy step costs, is in
 [docs/normalization.md](docs/normalization.md).
 
+## Reference for Arabic correctness
+
+dhad's primary reference for Arabic correctness is the
+[King Salman Global Academy for Arabic Language](https://ksaa.gov.sa/)
+(مجمع الملك سلمان العالمي للغة العربية); Unicode is the reference for encoding.
+See [docs/normalization.md](docs/normalization.md#reference-for-arabic-correctness).
+dhad is independent and not endorsed by the Academy.
+
 ## What dhad does not do (yet)
 
 - It does not load PDFs or images, repair reversed (visual-order) Arabic, chunk

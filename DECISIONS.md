@@ -115,3 +115,9 @@ Short records: decision, alternatives, reason. Newest at the bottom.
   - `strip_quranic_pause_marks` (9): U+06D6-06DB, 06EA, 06EB, 06EC.
   - Kept: U+06DD end of ayah, U+06DE rub el hizb, U+06E9 place of sajdah (symbols, not marks); U+08CA-08EF and U+08F4-08FF (marks for other languages).
 - **Open:** the maintainer reviewed the list from UCD names and uses; the exact use of U+06E8 (small high noon) was flagged as uncertain by the engineer.
+
+## ADR-0018: Primary reference for Arabic correctness (2026-12-07, maintainer decision)
+
+- **Decision (maintainer):** the King Salman Global Academy for Arabic Language is the primary reference for Arabic linguistic correctness: its Arabic Computational Linguistics Standards (published 2026-11-26, https://ksaa.gov.sa/ar/standards/computational-linguistics) and the Riyadh Dictionary of Contemporary Arabic (https://dictionary.ksaa.gov.sa/). Unicode stays the reference for code points; Quranic orthography choices stay with the maintainer (ADR-0017).
+- **Wording rule:** dhad cites the Academy as its reference and never claims affiliation or endorsement. The dictionary's terms (section 7.3) require naming "معجم الرياض للغة العربية المعاصرة" and the Academy when its content is used.
+- **Status:** verification of the existing linguistic statements against the standards is pending: the standards' detailed text, the book (https://library.ksaa.gov.sa/index/book/429) and the dictionary entries are rendered by JavaScript and could not be read by the engineer's tools on 2026-12-07. Docs say so explicitly.

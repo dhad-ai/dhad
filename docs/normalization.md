@@ -118,6 +118,32 @@ Each `Change` has `start`, `old` and `new`; **`start` is an offset into that
 step's input, not into the original text**, and adjacent edits are merged into
 one `Change`. `explain()` runs in linear time, like `normalize()`.
 
+## Reference for Arabic correctness
+
+The **primary reference** for Arabic linguistic correctness in dhad (spelling,
+terminology, the meaning of words, what a step may merge) is the
+**King Salman Global Academy for Arabic Language** (مجمع الملك سلمان العالمي
+للغة العربية), in particular:
+
+- its *Arabic Computational Linguistics Standards* (معايير الحوسبة اللغوية
+  العربية, published 2026-11-26), especially the section on supporting Arabic
+  in software (معايير دعم اللُّغة العربية في التطبيقات الحاسوبية):
+  <https://ksaa.gov.sa/ar/standards/computational-linguistics>;
+- the *Riyadh Dictionary of Contemporary Arabic* (معجم الرياض للغة العربية
+  المعاصرة) for word meanings: <https://dictionary.ksaa.gov.sa/>.
+
+Code points and character properties come from the **Unicode Standard**
+(UCD 18.0.0, UAX #9). Where the two meet, the Academy decides what is correct
+Arabic and Unicode decides how it is encoded. Quranic orthography (Uthmani
+marks) is outside the Academy's dictionaries; those choices were made by the
+maintainer and are recorded in DECISIONS.md (ADR-0017).
+
+**Status:** the linguistic statements on this page have not yet been checked
+against the Academy's standards, because their text could not be read
+programmatically (2026-12-07). Until that check is done, the maintainer's
+review is the authority. dhad is an independent project and is not affiliated
+with or endorsed by the Academy.
+
 ## Unicode version
 
 Character tables are generated from the Unicode Character Database **18.0.0**

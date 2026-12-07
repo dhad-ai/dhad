@@ -48,6 +48,7 @@ These rules apply to every contribution.
 - Compare fairly with other tools, credit them, and never disparage them. No "first", "best" or "state of the art" claims.
 
 **Arabic correctness**
+- The primary reference for Arabic correctness is the King Salman Global Academy for Arabic Language (its Arabic Computational Linguistics Standards and the Riyadh Dictionary); Unicode is the reference for code points. Cite the source for any linguistic claim in a PR. Never claim the Academy endorses dhad.
 - Every transformation is a named, documented step that can be turned on or off on its own.
 - Normalization is idempotent: `normalize(normalize(x)) == normalize(x)`.
 - The `quran-safe` profile changes no letters and no marks.

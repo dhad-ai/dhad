@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 import dhad
@@ -100,9 +102,7 @@ def test_enable_and_disable_toggle_single_steps() -> None:
     text = "م\u064fح\u064eم\u0651\u064eد مدرسة"
     assert dhad.normalize(text, "search") == "محمد مدرسة"
     assert dhad.normalize(text, "search", disable=["strip_harakat"]) == text
-    assert dhad.normalize(text, "search", enable=["teh_marbuta_to_heh"]) == (
-        "محمد مدرسه"
-    )
+    assert dhad.normalize(text, "search", enable=["teh_marbuta_to_heh"]) == ("محمد مدرسه")
 
 
 def test_enabled_step_runs_in_global_order() -> None:
@@ -164,7 +164,7 @@ def test_explain_reports_each_resolved_step_in_order() -> None:
     assert [c.step for c in report] == list(dhad.profiles()["search"])
     assert report[0].before == text
     assert report[-1].after == dhad.normalize(text, "search")
-    for previous, current in zip(report, report[1:]):
+    for previous, current in itertools.pairwise(report):
         assert previous.after == current.before
 
 

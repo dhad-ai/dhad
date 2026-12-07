@@ -81,9 +81,7 @@ def _language(language: str) -> tuple[tuple[Step, ...], dict[str, frozenset[str]
         return _REGISTRY[language]
     except KeyError:
         supported = ", ".join(sorted(_REGISTRY))
-        raise ProfileError(
-            f"unsupported language {language!r}; supported: {supported}"
-        ) from None
+        raise ProfileError(f"unsupported language {language!r}; supported: {supported}") from None
 
 
 def steps(language: str = "ar") -> tuple[StepInfo, ...]:

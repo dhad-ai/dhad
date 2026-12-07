@@ -1,0 +1,18 @@
+# Registry of every real (non-synthetic) document committed under corpus/.
+# Hard rule: only public-domain or openly licensed documents, each with source
+# URL and license. Private samples live in corpus/private/ (git-ignored) and are
+# NEVER listed here.
+#
+# Schema (one entry per file):
+# - path: corpus/public/<file>        # path in this repo
+#   source_url: https://...           # where it was obtained
+#   retrieved: YYYY-MM-DD
+#   license: CC-BY-4.0                # SPDX id, or "public-domain" with justification
+#   license_url: https://...
+#   attribution: "..."                # as required by the license
+#   sha256: <hex>
+#   ground_truth: corpus/truth/<file>.txt   # only if verified by the maintainer
+#   ground_truth_verified_by: maintainer    # never generated from dhad's output
+#   notes: "..."
+
+documents: []

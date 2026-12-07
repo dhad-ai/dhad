@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Superseded PR runs are cancelled; every push to main runs to completion.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Force UTF-8 for all Python I/O (Windows defaults to a legacy code page).
+  # One install job overrides this to 0 to test what Windows users actually get.
+  PYTHONUTF8: "1"
+  UV_PYTHON_DOWNLOADS: automatic
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: lint + types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run mypy --python-version ${{ matrix.python }}
+      - run: uv run pytest --cov --cov-report=term --cov-fail-under=90
+
+  build:
+    name: build sdist + wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv build
+      - name: wheel must contain LICENSE, NOTICE and py.typed
+        run: |
+          uv run --no-project python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          need = ["dhad/py.typed", "licenses/LICENSE", "licenses/NOTICE"]
+          missing = [n for n in need if not any(x.endswith(n) for x in names)]
+          assert not missing, f"missing from wheel: {missing}"
+          print("wheel contents OK")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  install:
+    name: install ${{ matrix.dist }} (${{ matrix.os }}, py${{ matrix.python }}, utf8=${{ matrix.utf8 }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: ${{ matrix.utf8 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.13"]
+        dist: [wheel, sdist]
+        utf8: ["1"]
+        include:
+          # Windows with its default (non-UTF-8) mode, as most users run it.
+          - { os: windows-latest, python: "3.13", dist: wheel, utf8: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tests
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+      - name: install from ${{ matrix.dist }} into a clean venv
+        shell: bash
+        run: |
+          if [ "${{ matrix.dist }}" = wheel ]; then f=$(ls dist/*.whl); else f=$(ls dist/*.tar.gz); fi
+          # Test tools at the exact versions pinned in uv.lock (root files are in the sparse checkout).
+          uv export --frozen --only-group dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/dev-req.txt"
+          uv pip install "$f" -r "$RUNNER_TEMP/dev-req.txt"
+      - name: run tests against the installed package (not the source tree)
+        shell: bash
+        run: |
+          python -c "import dhad, sys; print(dhad.__version__, dhad.__file__); assert 'site-packages' in dhad.__file__"
+          python -m pytest tests -p no:cacheprovider
+
+  licenses:
+    name: runtime license check
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      # Scans ONLY the wheel's runtime dependency closure in a fresh venv; the dev
+      # environment (which contains MPL-2.0 hypothesis) is never scanned.
+      # Add `--extras all` once extras exist.
+      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl

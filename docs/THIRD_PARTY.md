@@ -1,0 +1,56 @@
+# Third-party components
+
+Every dependency, model, dataset and font used by dhad is listed here with its
+version, license and reason. Runtime entries are checked in CI by
+`scripts/check_runtime_licenses.py` (allowlist: MIT, BSD, Apache-2.0, ISC, PSF).
+
+## Runtime: core (`pip install dhad`)
+
+None. The core is pure Python with zero third-party runtime dependencies.
+
+## Runtime: optional extras
+
+None yet. Each one is added only after the maintainer approves it (license,
+maintenance status, install size).
+
+## Models, datasets, fonts
+
+None yet. Test fonts must be OFL-licensed.
+
+## Dev-only (not distributed)
+
+These are used to develop, test and build dhad. They are never installed by
+`pip install dhad` and are not covered by the runtime license check. Versions
+are the ones `uv.lock` resolves for Python ≥ 3.11 as of 2026-12-07; on 3.10 the
+lock resolves some older versions (e.g. hypothesis 6.168.5, coverage 7.16.2,
+pre-commit 4.6.2). **`uv.lock` is the authoritative list** of exact dev
+versions, including transitive dev-only dependencies. Licenses were read from installed
+package metadata (pip-licenses `--from=mixed`) or, for non-Python tools, from
+the GitHub repository's license field.
+
+| Tool | Version | License | Reason |
+|---|---|---|---|
+| ruff | 0.17.6 | MIT | lint and format |
+| mypy | 2.4.1 | MIT | static type checking (`--strict`) |
+| pytest | 9.2.0 | MIT | test runner |
+| pytest-cov | 7.1.0 | MIT | coverage measurement |
+| coverage | 7.18.0 | Apache-2.0 | used by pytest-cov |
+| hypothesis | 6.170.32 | MPL-2.0 | property-based tests (idempotency etc.) |
+| pre-commit | 4.7.0 | MIT | git hooks |
+| pre-commit-hooks | v6.0.0 | MIT | standard hygiene hooks (via pre-commit) |
+| pip-licenses | 6.0.1 | MIT | runtime license check (run via `uv tool run`) |
+| actionlint | 1.7.12 | MIT | GitHub Actions workflow lint (binary, CI and local) |
+| hatchling | (build backend, ≥1.25) | MIT | builds sdist and wheel; not a runtime dependency |
+| uv | 0.13.13 (local) | Apache-2.0 OR MIT | environment and tool management |
+
+Transitive dev-only dependencies with non-allowlisted licenses, for awareness:
+`pathspec` (MPL-2.0, via mypy). Like hypothesis, it is never distributed.
+
+## GitHub Actions used in CI (not distributed)
+
+| Action | Pinned version |
+|---|---|
+| actions/checkout | v7.0.1 (SHA-pinned) |
+| astral-sh/setup-uv | v10.4.2 (SHA-pinned) |
+| actions/upload-artifact | v7.0.2 (SHA-pinned) |
+| actions/download-artifact | v8.0.2 (SHA-pinned) |

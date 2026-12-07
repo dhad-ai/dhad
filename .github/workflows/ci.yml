@@ -34,6 +34,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - name: no invisible characters in Python source
+        run: git ls-files -z '*.py' | xargs -0 uv run python scripts/escape_invisible.py --check
       - name: actionlint
         run: |
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
@@ -70,7 +72,7 @@ jobs:
           uv run --no-project python - <<'EOF'
           import glob, zipfile
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
-          need = ["dhad/py.typed", "licenses/LICENSE", "licenses/NOTICE"]
+          need = ["dhad/py.typed", "licenses/LICENSE", "licenses/NOTICE", "licenses/LICENSES/Unicode-3.0.txt"]
           missing = [n for n in need if not any(x.endswith(n) for x in names)]
           assert not missing, f"missing from wheel: {missing}"
           print("wheel contents OK")

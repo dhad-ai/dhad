@@ -1,12 +1,25 @@
 """dhad: Arabic-correct text for AI pipelines.
 
-Phase 0 scaffold: the public API is designed in ``docs/DESIGN.md`` and is not
-implemented yet.
+Public API so far (Phase 1): :func:`normalize`, :func:`explain`,
+:func:`profiles`, :func:`steps`. See docs/normalization.md.
 """
 
 from __future__ import annotations
 
 from dhad._version import __version__
-from dhad.errors import DhadError
+from dhad.errors import DhadError, ProfileError
+from dhad.normalization.api import Change, StepChange, explain, normalize
+from dhad.normalization.profiles import StepInfo, profiles, steps
 
-__all__ = ["DhadError", "__version__"]
+__all__ = [
+    "Change",
+    "DhadError",
+    "ProfileError",
+    "StepChange",
+    "StepInfo",
+    "__version__",
+    "explain",
+    "normalize",
+    "profiles",
+    "steps",
+]

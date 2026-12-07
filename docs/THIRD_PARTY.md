@@ -13,6 +13,12 @@ None. The core is pure Python with zero third-party runtime dependencies.
 None yet. Each one is added only after the maintainer approves it (license,
 maintenance status, install size).
 
+## Data
+
+| Data | Version | License | Use |
+|---|---|---|---|
+| Unicode Character Database (`UnicodeData.txt`) | 18.0.0 (sha256 `0736451d...08950`) | Unicode License v3 (`LICENSES/Unicode-3.0.txt`) | Source of the generated tables in `src/dhad/_unicode/tables.py` (presentation-form mapping). The UCD file itself is not committed; `scripts/gen_unicode_tables.py` reads a local copy. |
+
 ## Models, datasets, fonts
 
 None yet. Test fonts must be OFL-licensed.

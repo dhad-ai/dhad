@@ -1,0 +1,85 @@
+"""Property-based tests (hypothesis) for the hard rules on normalization."""
+
+from __future__ import annotations
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+import dhad
+from dhad.normalization import steps as s
+
+BIDI = "\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+STEP_NAMES = sorted(st_.name for st_ in dhad.steps())
+
+# Text that stresses the interesting parts: Arabic, presentation forms, all bidi
+# controls, ZWJ/ZWNJ, Latin, digits, punctuation, newlines, emoji.
+arabic_text = st.text(
+    alphabet=st.one_of(
+        st.characters(min_codepoint=0x0600, max_codepoint=0x06FF),
+        st.characters(min_codepoint=0xFB50, max_codepoint=0xFDFF),
+        st.characters(min_codepoint=0xFE70, max_codepoint=0xFEFF),
+        st.sampled_from(BIDI + "\u200c\u200d\ufeff"),
+        st.sampled_from("abcXYZ 0123456789/.,:%()[]«»-\n"),
+        st.sampled_from(["\U0001f469", "\U0001f4bb", "\U0001f1f8"]),
+    ),
+    max_size=40,
+)
+
+
+@given(arabic_text, st.sampled_from(["display", "embedding", "search", "quran-safe"]))
+def test_every_profile_is_idempotent(text: str, profile: str) -> None:
+    once = dhad.normalize(text, profile)
+    assert dhad.normalize(once, profile) == once
+
+
+@given(arabic_text, st.sets(st.sampled_from(STEP_NAMES)))
+def test_any_combination_of_steps_is_idempotent(text: str, enabled: set[str]) -> None:
+    # quran-safe enables one step; add any others on top.
+    extra = sorted(enabled - {"strip_bidi_controls"})
+    once = dhad.normalize(text, "quran-safe", enable=extra)
+    assert dhad.normalize(once, "quran-safe", enable=extra) == once
+
+
+@given(arabic_text)
+def test_each_step_is_idempotent(text: str) -> None:
+    for name in STEP_NAMES:
+        step = getattr(s, name)
+        once = step(text)
+        assert step(once) == once, name
+
+
+@given(arabic_text)
+def test_quran_safe_changes_nothing_but_bidi_controls(text: str) -> None:
+    expected = "".join(ch for ch in text if ch not in BIDI)
+    assert dhad.normalize(text, "quran-safe") == expected
+
+
+@given(arabic_text, st.sampled_from(["display", "embedding", "search", "quran-safe"]))
+def test_zwnj_and_zwj_are_never_removed(text: str, profile: str) -> None:
+    out = dhad.normalize(text, profile)
+    assert out.count("\u200c") == text.count("\u200c")
+    assert out.count("\u200d") == text.count("\u200d")
+
+
+@given(arabic_text)
+def test_display_only_removes_bidi_controls_beyond_presentation_forms(text: str) -> None:
+    mapped = s.map_presentation_forms(text)
+    out = dhad.normalize(text, "display")
+    assert "".join(c for c in out if c not in BIDI) == "".join(c for c in mapped if c not in BIDI)
+
+
+@given(arabic_text, st.sampled_from(["display", "embedding", "search"]))
+def test_explain_chain_matches_normalize(text: str, profile: str) -> None:
+    report = dhad.explain(text, profile)
+    assert report[0].before == text
+    assert report[-1].after == dhad.normalize(text, profile)
+    for change in report:
+        rebuilt = []
+        cursor = 0
+        for ch in change.changes:
+            rebuilt.append(change.before[cursor : ch.start])
+            assert change.before[ch.start : ch.start + len(ch.old)] == ch.old
+            rebuilt.append(ch.new)
+            cursor = ch.start + len(ch.old)
+        rebuilt.append(change.before[cursor:])
+        assert "".join(rebuilt) == change.after

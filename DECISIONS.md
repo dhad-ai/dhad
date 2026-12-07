@@ -69,3 +69,27 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **Decision:** `mypy --python-version <matrix version>` runs in every test-matrix cell; `files = ["src", "scripts", "tests"]`.
 - **Reason:** OS- and version-specific typing issues (e.g. `sys.platform` branches) would otherwise only be checked on ubuntu/3.12.
 - **Also:** hatchling ≥ 1.27 is required for the PEP 639 `license` / `license-files` form we use (the hatchling changelog shows `license-files` became a plain glob array in the 1.26 line, with License-Expression fixes in 1.27).
+
+## ADR-0011: Maintainer answers to DESIGN Q1, Q3, Q7, Q9 (2026-12-07)
+
+- **Q1 (maintainer):** `search` turns on `strip_harakat` and `unify_alef` (lossy, documented, each can be disabled). ة→ه, ى→ي and hamza dropping stay off in every profile.
+- **Q7 (maintainer):** `normalize()` has no default profile. Calling it without one raises `ProfileError` whose message lists the profiles. (Implemented as `profile: str | None = None` so the runtime message can list choices; static checkers therefore do not flag the omission. Noted in the API-freeze proposal.)
+- **Q9 (maintainer):** `display` removes only *stray* bidi controls; `embedding` and `search` remove all of them.
+  - Engineering definition of "stray" (judgment call): only controls that provably have no effect under UAX #9: a PDF with no matching embedding initiator (ignored by rule X7, then removed by X9), an embedding initiator immediately followed by its matching PDF (an empty embedding), and runs of the same implicit mark (LRM LRM → LRM). Unmatched PDIs, unmatched initiators and empty isolate pairs are kept, because they can change how neighbouring characters display.
+- **Q3 (engineering):** pin Unicode tables generated from UCD **18.0.0** (`UnicodeData.txt`, sha256 `0736451d…08950`) by `scripts/gen_unicode_tables.py`, committed with version and hash. Python's `unicodedata` is 13.0 on 3.10 and 15.x on 3.12–3.13, so using it at runtime would give different output per Python version.
+
+## ADR-0012: Presentation-form mapping rule (2026-12-07)
+
+- **Decision:** map a code point in FB50–FDFF or FE70–FEFF iff its UCD decomposition is positional (`<isolated>`, `<initial>`, `<medial>`, `<final>`), its general category is Lo, and the decomposition contains no U+0020. UCD 18.0.0: 714 mapped. Deliberately unmapped: 16 with a space (spacing harakat forms FE70…, shadda ligatures FC5E–FC63, phrase ligatures FDFA/FDFB) and U+FDFC RIAL SIGN (Sc). Code points with no decomposition (FEFF, FD3E/FD3F, symbols, noncharacters) are untouched.
+- **Alternatives:** blanket NFKC (expands FDFA into a phrase, turns the rial sign into letters, touches non-Arabic text).
+- **Reason:** derived from data, testable, no surprises.
+
+## ADR-0013: `strip_harakat` character set (2026-12-07)
+
+- **Decision:** remove U+064B–0652 (fathatan … sukun, incl. shadda) and U+0670 (superscript alef). Keep U+0653–0655 (maddah, hamza above/below: removing them is hamza dropping, a separate lossy step), U+0656–065F (marks mostly for other languages) and the Quranic annotation marks U+06D6–06ED.
+- **Status:** engineering proposal, **to be verified by the maintainer**.
+
+## ADR-0014: Subpackage named `normalization`, not `normalize` (2026-12-07)
+
+- **Decision:** the implementation lives in `dhad.normalization`; `dhad.normalize` is the function.
+- **Reason:** a subpackage and a function with the same name on the `dhad` namespace shadow each other depending on import order.

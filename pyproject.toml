@@ -9,7 +9,7 @@ description = "Arabic-correct text for AI pipelines. One line."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "LICENSES/*"]
 authors = [{ name = "dhad contributors" }]
 keywords = ["arabic", "rtl", "rag", "nlp", "ocr", "pdf", "llm", "unicode", "bidi"]
 classifiers = [
@@ -50,7 +50,7 @@ dev = [
 path = "src/dhad/_version.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src/dhad", "tests", "LICENSE", "NOTICE", "README.md", "pyproject.toml"]
+include = ["src/dhad", "tests", "LICENSE", "NOTICE", "LICENSES", "README.md", "pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dhad"]
@@ -72,6 +72,8 @@ select = [
     "S",             # bandit (security: no eval/exec/pickle on input)
     "PTH",           # prefer pathlib
     "PLW1514",       # open()/read_text() without explicit encoding
+    "PLE2502",       # bidi control characters in source ("Trojan Source")
+    "PLE2510", "PLE2512", "PLE2513", "PLE2514", "PLE2515",  # invisible control chars
 ]
 # PLW1514 is a preview-only rule in ruff; explicit-preview-rules keeps every
 # other preview rule off. See DECISIONS.md ADR-0008.

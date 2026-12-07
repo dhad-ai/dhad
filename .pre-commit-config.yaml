@@ -31,6 +31,11 @@ repos:
         language: system
         pass_filenames: false
         types_or: [python, pyi]
+      - id: no-invisible-characters
+        name: no invisible characters in Python source
+        entry: uv run python scripts/escape_invisible.py --check
+        language: system
+        types_or: [python, pyi]
       - id: no-private-corpus
         name: block files from corpus/private/
         entry: corpus/private/ must never be committed

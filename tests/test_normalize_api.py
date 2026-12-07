@@ -29,6 +29,8 @@ def test_profiles_listing() -> None:
         "map_presentation_forms",
         "strip_tatweel",
         "strip_harakat",
+        "strip_quranic_recitation_marks",
+        "strip_quranic_pause_marks",
         "strip_bidi_controls",
         "unify_alef",
         "digits_to_ascii",
@@ -41,6 +43,8 @@ def test_steps_listing_marks_lossy_steps() -> None:
         "map_presentation_forms",
         "strip_tatweel",
         "strip_harakat",
+        "strip_quranic_recitation_marks",
+        "strip_quranic_pause_marks",
         "strip_bidi_controls",
         "strip_stray_bidi_controls",
         "unify_alef",
@@ -49,7 +53,14 @@ def test_steps_listing_marks_lossy_steps() -> None:
         "digits_to_ascii",
     }
     lossy = {name for name, st in info.items() if st.lossy}
-    assert lossy == {"strip_harakat", "unify_alef", "teh_marbuta_to_heh", "alef_maqsura_to_yeh"}
+    assert lossy == {
+        "strip_harakat",
+        "strip_quranic_recitation_marks",
+        "strip_quranic_pause_marks",
+        "unify_alef",
+        "teh_marbuta_to_heh",
+        "alef_maqsura_to_yeh",
+    }
     assert all(st.summary for st in info.values())
 
 

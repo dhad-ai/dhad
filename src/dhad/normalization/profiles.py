@@ -37,13 +37,19 @@ def _step(func: Callable[[str], str], *, lossy: bool, summary: str) -> Step:
 
 
 # The global order. Reasons: presentation forms are mapped first because they
-# expand into tatweel, harakat and alef variants; tatweel and harakat are removed
-# before bidi controls so the stray-control step sees the final neighbours; bidi
+# expand into tatweel, harakat and alef variants; tatweel, harakat and Quranic marks are
+# removed before bidi controls so the stray-control step sees the final neighbours; bidi
 # controls are removed before unify_alef so "alef, control, hamza" is unified.
 _AR_STEPS: tuple[Step, ...] = (
     _step(s.map_presentation_forms, lossy=False, summary="presentation forms to base letters"),
     _step(s.strip_tatweel, lossy=False, summary="remove tatweel U+0640"),
     _step(s.strip_harakat, lossy=True, summary="remove harakat and superscript alef"),
+    _step(
+        s.strip_quranic_recitation_marks,
+        lossy=True,
+        summary="remove Uthmani recitation marks (sukun shape, open tanween, small madd letters)",
+    ),
+    _step(s.strip_quranic_pause_marks, lossy=True, summary="remove Quranic pause (waqf) marks"),
     _step(s.strip_bidi_controls, lossy=False, summary="remove all 12 bidi controls"),
     _step(
         s.strip_stray_bidi_controls,
@@ -66,6 +72,8 @@ _AR_PROFILES: dict[str, frozenset[str]] = {
             "strip_bidi_controls",
             "strip_tatweel",
             "strip_harakat",
+            "strip_quranic_recitation_marks",
+            "strip_quranic_pause_marks",
             "unify_alef",
             "digits_to_ascii",
         }

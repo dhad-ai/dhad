@@ -22,6 +22,8 @@ __all__ = [
     "map_presentation_forms",
     "strip_bidi_controls",
     "strip_harakat",
+    "strip_quranic_pause_marks",
+    "strip_quranic_recitation_marks",
     "strip_stray_bidi_controls",
     "strip_tatweel",
     "teh_marbuta_to_heh",
@@ -51,6 +53,20 @@ TATWEEL = "ـ"
 # Fathatan, dammatan, kasratan, fatha, damma, kasra, shadda, sukun (U+064B-0652)
 # and superscript (dagger) alef U+0670. See ADR-0013 for what is kept.
 HARAKAT = frozenset([chr(c) for c in range(0x064B, 0x0653)] + ["\u0670"])
+# Quranic (Uthmani) marks attached to letters, approved by the maintainer (ADR-0017).
+# Recitation marks: Uthmani sukun, open tanween, small madd letters, silent-letter
+# zeros, iqlab meem, small seen/noon. Pause (waqf) marks: U+06D6-06DB, U+06EA-06EC.
+# The separate symbols end of ayah U+06DD, rub el hizb U+06DE and sajdah U+06E9
+# are not marks and are kept.
+QURANIC_RECITATION_MARKS = frozenset(
+    chr(c)
+    for c in (
+        0x06DC, 0x06DF, 0x06E0, 0x06E1, 0x06E2, 0x06E3, 0x06E4, 0x06E5,
+        0x06E6, 0x06E7, 0x06E8, 0x06ED, 0x08F0, 0x08F1, 0x08F2, 0x08F3,
+    )
+)  # fmt: skip
+QURANIC_PAUSE_MARKS = frozenset(chr(c) for c in (*range(0x06D6, 0x06DC), 0x06EA, 0x06EB, 0x06EC))
+
 # Maddah above, hamza above, hamza below: removed only by unify_alef, after an alef.
 ALEF_COMBINING = frozenset("\u0653\u0654\u0655")
 
@@ -172,6 +188,23 @@ def strip_harakat(text: str) -> str:
     return text.translate(_STRIP_HARAKAT)
 
 
+_STRIP_RECITATION: dict[int, str | None] = {ord(c): None for c in QURANIC_RECITATION_MARKS}
+_STRIP_PAUSE: dict[int, str | None] = {ord(c): None for c in QURANIC_PAUSE_MARKS}
+
+
+def strip_quranic_recitation_marks(text: str) -> str:
+    """Remove Uthmani recitation marks (sukun shape, open tanween, small madd letters, ...). Lossy.
+
+    The 16 code points are listed in ``QURANIC_RECITATION_MARKS`` (ADR-0017).
+    """
+    return text.translate(_STRIP_RECITATION)
+
+
+def strip_quranic_pause_marks(text: str) -> str:
+    """Remove Quranic pause (waqf) marks U+06D6-06DB and U+06EA-06EC. Lossy."""
+    return text.translate(_STRIP_PAUSE)
+
+
 def _unified(cluster: str) -> str:
     return ALEF + "".join(ch for ch in cluster[1:] if ch not in ALEF_COMBINING)
 
@@ -229,6 +262,8 @@ EDITS: dict[str, Callable[[str], list[Edit]]] = {
     "map_presentation_forms": _translate_edits(_PRESENTATION_FORMS),
     "strip_tatweel": _translate_edits({ord(TATWEEL): None}),
     "strip_harakat": _translate_edits(_STRIP_HARAKAT),
+    "strip_quranic_recitation_marks": _translate_edits(_STRIP_RECITATION),
+    "strip_quranic_pause_marks": _translate_edits(_STRIP_PAUSE),
     "strip_bidi_controls": _translate_edits(_STRIP_BIDI),
     "strip_stray_bidi_controls": lambda text: _deletions(_stray_indices(text)),
     "unify_alef": _unify_alef_edits,

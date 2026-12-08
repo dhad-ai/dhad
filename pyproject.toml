@@ -30,6 +30,9 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+pdf = [
+    "pypdfium2>=5.15,<6",
+]
 # Extras are declared empty until each dependency is approved (see docs/THIRD_PARTY.md).
 
 [project.urls]
@@ -44,6 +47,7 @@ dev = [
     "pytest-cov>=6.0",
     "hypothesis>=6.120",
     "pre-commit>=4.0",
+    "pypdfium2>=5.15,<6",
 ]
 
 [tool.hatch.version]

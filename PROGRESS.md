@@ -50,7 +50,13 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Related-work research (docs/RELATED_WORK.md); pypdfium2 approved for Phase 3 (ADR-0022); qalam approved as benchmark baseline (ADR-0023)
 
 ## Phase 3: load and per-page verdict
-- [ ] not started
+
+- [x] pypdfium2 added as the optional `pdf` extra (ADR-0022)
+- [x] Probe (Chrome-printed Arabic PDF, Noto Naskh Arabic OFL): pdfium's stored character order is jumbled even for a correct PDF, so rebuilding lines from glyph positions is required
+- [x] Prototype: lines grouped by baseline gaps (Naskh raises glyphs within a line), clusters for marks and ligature parts, visual -> logical with the Phase 2 repair; 1 of 3 probe lines exact, 2 with word-spacing errors
+- [ ] Word segmentation: Chrome's space characters are unreliable in count and position; needs a robust method and PDFs from several producers
+- [ ] Sample PDFs from the maintainer (corpus/private, git-ignored) from different producers
+- [ ] load(), Limits, worker-process timeout, verdicts, fixtures, docs
 
 ## Phase 4: chunk and tokens
 - [ ] not started

@@ -33,8 +33,8 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Verify docs' linguistic statements against KSGAAL standards / Riyadh Dictionary (sections 1 and 'دعم اللغة العربية في التطبيقات الحاسوبية' reviewed: no conflict, docs/STANDARDS_ALIGNMENT.md; corpus-building and specialized-dictionary sections reviewed too; remaining two sections out of scope, closed)
 - [ ] Maintainer verifies the docs' Arabic examples by eye (docs/normalization.md)
 - [x] Prepare 0.0.1a1 alpha: README (alpha, quickstart checked by test), CHANGELOG, release workflow (TestPyPI -> smoke test -> approved PyPI), RELEASING.md
-- [ ] Maintainer: PyPI + TestPyPI accounts, pending publishers, GitHub environments (RELEASING.md)
-- [ ] Maintainer approves pushing tag v0.0.1a1
+- [x] Maintainer: PyPI + TestPyPI accounts, pending publishers, GitHub environments
+- [x] 0.0.1a1 published 2026-12-08: TestPyPI -> smoke test on 3 OS -> PyPI (approved by maintainer); verified with a clean install from PyPI; GitHub pre-release created
 
 ## Phase 2: order repair
 - [ ] not started

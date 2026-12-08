@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   never applied below `min_confidence` (default 0.8). Lines whose order is
   ambiguous are left unchanged and reported with `OrderRepairWarning`, unless
   `on_ambiguous="guess"`. See `docs/order.md`.
+- `fix_lam_alef_order` normalization step (in `display`, `embedding`, `search`):
+  restores lam-alef ligatures that PDF producers store alef-first, such as
+  اإلصدار for الإصدار. Changes the output of those profiles.
 - An implementation of the Unicode Bidirectional Algorithm for text without
   explicit formatting characters, checked against the official conformance
   tests.

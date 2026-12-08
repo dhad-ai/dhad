@@ -160,3 +160,11 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **Decision:** include qalam (Misraj AI) as a baseline in the Phase 7 benchmark, run as a separate program; no code copied, imported into dhad, or redistributed. Its repository is GPL-3.0 while its PyPI page says MIT; the benchmark records the exact version and license as published.
 - **Reason:** a fair comparison must include the closest existing tool. This deviates from the brief's "permissive licenses only" rule for baselines, with the maintainer's explicit approval.
 - **Related work** (qalam, versed, arabic-repair, mini-rag, KITAB-Bench) is credited in docs/RELATED_WORK.md.
+
+## ADR-0024: fix_lam_alef_order step (2026-12-08, maintainer ruling)
+
+- **Decision:** a non-lossy normalization step, in `display`, `embedding` and `search` (not `quran-safe`), running right after `map_presentation_forms`: at the start of a word (after an optional one-letter prefix و ف ب ك ل), alef + (alef | alef with hamza above | below | madda) + lam becomes alef + lam + that alef form.
+- **Linguistic basis:** the maintainer (native speaker, the project's authority for Arabic correctness) confirmed that this sequence never starts a correct Arabic word. The KSGAAL standards reviewed (ADR-0018) do not address it.
+- **Why only at word start:** text layers without spaces glue words, e.g. "dhahaba ila" -> one token containing the sequence mid-word.
+- **Evidence:** a Ministry of Justice PDF made with Word 2016 (corpus/private): 152 repairs in pages 1-20; 22 occurrences left because the words were glued.
+- **Not fixed (limitation):** lam-meem ligatures stored meem-first by the same producer (e.g. al-malaki stored as alef, meem, lam, lam...), because alef + meem + lam also starts real words (amal, imla written without hamza).

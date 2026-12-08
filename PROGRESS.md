@@ -58,7 +58,8 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Real public PDFs in corpus/private (git-ignored, never committed), chosen with the maintainer: Ministry of Justice (Word 2016, InDesign CS5.5 and 2022, iLovePDF web print), HRSD guide (macOS Quartz), AI ethics principles (Illustrator)
 - [x] Finding: Word, Illustrator and web-print PDFs store correct logical order (diagnose_order: logical, 0.96-0.98); position-based rebuild made them worse. macOS Quartz stores letters reversed inside words with word order kept (diagnosed reversed_letters, but only 0.41: Quartz also reverses punctuation and numbers inside tokens). Chrome stores a jumbled order.
 - [x] Strategy (replaces geometry-first): stored text -> diagnose_order -> keep if logical, fix_order if reversed with confidence, rebuild from glyph positions only when the stored order is jumbled
-- [ ] Word PDFs: missing spaces between words in the text layer; lam-alef with hamza stored alef-first ("اإل" for "الإ"): candidate repair step, needs the maintainer's linguistic approval
+- [x] `fix_lam_alef_order` step, approved by the maintainer (ADR-0024); 152 repairs on 20 pages of a Word PDF
+- [ ] Word PDFs: missing spaces between words in the text layer (glyph gaps can restore them); lam-meem ligature stored meem-first (not fixable by rule)
 - [ ] Quartz: punctuation and numbers reversed inside tokens (reversed_letters repair and confidence)
 - [ ] load(), Limits, worker-process timeout, verdicts, fixtures, docs
 

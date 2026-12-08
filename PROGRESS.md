@@ -65,7 +65,7 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] load(), Limits, worker-process timeout, verdicts, pipeline tests on synthetic pages, integration tests, docs/load.md (ADR-0025)
 - [x] Fresh review: 3 blockers (working-directory code ran in the worker; unbounded memory per page; pages called repaired without change) and should-fixes fixed, with tests that fail without the fixes
 - [x] Second review of the fixes: marks moved the gap in space restoration; no separate toggle; total time not bounded (now `max_total_s`, `page.skipped`); license exception keyed on the reviewed version; all fixed
-- [ ] Maintainer sign-off: pypdfium2's bundled licenses on musllinux (libgcc/libstdc++ under the GCC Runtime Library Exception) and FreeType (FTL)
+- [x] Maintainer sign-off (2026-12-08): pypdfium2's bundled licenses on musllinux (libgcc/libstdc++ under the GCC Runtime Library Exception) and FreeType (FTL); rebuild from glyph positions reported as a separate "experimental" row in the benchmark (ADR-0028)
 
 ## Phase 4: chunk and tokens
 
@@ -79,7 +79,7 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] docs/chunking.md (every example runs in tests); README, CHANGELOG, STANDARDS_ALIGNMENT, DESIGN Q8
 - [x] End-to-end check with real tokenizers (opt-in download into a scratch cache, not in CI): o200k_base, cl100k_base, bert-base-multilingual-cased
 - [x] Fresh review: 6 should-fix (heading over budget, quadratic counting, loose tiktoken license exception, empty-steps manifest, global tiktoken patch, fake headings in code) and nits, all fixed with tests
-- [ ] Maintainer: verify the Arabic in the parallel sample; approve the Phase 4 API
+- [x] Maintainer (2026-12-08): Arabic of the parallel sample approved; Phase 4 API approved (ADR-0028)
 
 ## Phase 5: OCR provider
 - [ ] not started

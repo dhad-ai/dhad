@@ -198,3 +198,11 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **Licenses brought in:** certifi (MPL-2.0) and tqdm (MPL-2.0 AND MIT), regex (Apache-2.0 AND CNRI-Python), packaging (Apache-2.0 OR BSD-2-Clause). Approved by the maintainer when choosing this option; each is a named exception in `scripts/check_runtime_licenses.py`, so MPL is not allowed in general. CI checks the wheel with `--extras pdf,tokens`.
 - **Offline (answers DESIGN Q8):** `chunk()` and `tokens.report()` require an explicit tokenizer. Named tokenizers load from the local cache only; with `allow_download=True` they may download, and dhad logs each download (logger `dhad`). How: tiktoken fetches a file only on a cache miss, in `tiktoken.load.read_file` (read in 0.14.0); dhad replaces that function while loading an encoding, refusing or logging. Hugging Face: `hf_hub_download(..., local_files_only=True)` first; only if the file is not cached and `allow_download=True`, a second call that may download (logged); then `Tokenizer.from_file`. The tiktoken replacement acts only in the loading thread and only on URLs (review finding).
 - **Alternatives:** no extra, users install tokenizers themselves (the maintainer preferred a one-line install); tiktoken only (leaves out open models' tokenizers, which matter for Arabic).
+
+## ADR-0028: Maintainer approvals at the end of Phase 4 (2026-12-08)
+
+- **Phase 4 API approved:** `chunk(source, *, tokenizer, max_tokens=512, overlap=0, allow_download=False, fallback=None)`; `tokens.counter`, `tokens.report`, `tokens.sample`, `TokenCounter`, `TokenReport`, `TokenStats`; `Manifest(profile, *, language, enable, disable, tokenizer, max_tokens, overlap)` with `check`, `normalize`, `to_dict`/`from_dict`, `save`/`load`; `Mismatch`; `Chunk`; `Document.normalized`. Changes from here on are recorded as API changes.
+- **Parallel sample:** the Arabic paragraph in `dhad.tokens.sample()` was checked by the maintainer (native speaker).
+- **pypdfium2 licenses (extends ADR-0022):** the musllinux wheels' libgcc/libstdc++ (GPL with the GCC Runtime Library Exception) and FreeType (FTL) are accepted.
+- **Rebuild from glyph positions (macOS and Chrome output):** stays in dhad, labelled experimental; the Phase 7 benchmark reports it as its own row, so it neither hides nor inflates the text-layer results. Improving it is postponed.
+

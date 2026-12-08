@@ -194,9 +194,21 @@ def resolve(text: str, direction: Direction = "auto") -> BidiResult:
             types[k] = "L"
 
     embedding = "R" if para % 2 else "L"
-    # N0: paired brackets.
+    # N0: paired brackets. Pairs are handled in order of their opening bracket, so
+    # an earlier pair is either outside a later one or entirely to its left: N0
+    # never changes a type inside a pair before that pair is handled. The strong
+    # types inside each pair can therefore come from prefix counts (linear time).
+    count_l, count_r = [0], [0]
+    for t in types:
+        strong = _strong(t)
+        count_l.append(count_l[-1] + (strong == "L"))
+        count_r.append(count_r[-1] + (strong == "R"))
     for open_pos, close_pos in _bracket_pairs(text, seq, types):
-        inside = {_strong(t) for t in types[open_pos + 1 : close_pos]} - {None}
+        inside = set()
+        if count_l[close_pos] - count_l[open_pos + 1]:
+            inside.add("L")
+        if count_r[close_pos] - count_r[open_pos + 1]:
+            inside.add("R")
         if embedding in inside:
             new = embedding
         elif inside:
@@ -206,7 +218,9 @@ def resolve(text: str, direction: Direction = "auto") -> BidiResult:
                 if found:
                     context = found
                     break
-            new = context if context != embedding else embedding
+            # N0 c: only the opposite direction inside. c.1: context also opposite ->
+            # opposite; c.2: otherwise the embedding direction. Either way: the context.
+            new = context
         else:
             continue
         for pos in (open_pos, close_pos):

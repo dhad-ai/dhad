@@ -84,7 +84,10 @@ explicit-preview-rules = true
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]   # assert is how pytest works
+"tests/**" = [
+    "S101",  # assert is how pytest works
+    "S311",  # seeded random for reproducible fixtures, not cryptography
+]
 
 [tool.ruff.format]
 # Code blocks in Markdown docs are illustrative and hand-aligned.

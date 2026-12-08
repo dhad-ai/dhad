@@ -55,7 +55,11 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Probe (Chrome-printed Arabic PDF, Noto Naskh Arabic OFL): pdfium's stored character order is jumbled even for a correct PDF, so rebuilding lines from glyph positions is required
 - [x] Prototype: lines grouped by baseline gaps (Naskh raises glyphs within a line), clusters for marks and ligature parts, visual -> logical with the Phase 2 repair; 1 of 3 probe lines exact, 2 with word-spacing errors
 - [ ] Word segmentation: Chrome's space characters are unreliable in count and position; needs a robust method and PDFs from several producers
-- [ ] Sample PDFs from the maintainer (corpus/private, git-ignored) from different producers
+- [x] Real public PDFs in corpus/private (git-ignored, never committed), chosen with the maintainer: Ministry of Justice (Word 2016, InDesign CS5.5 and 2022, iLovePDF web print), HRSD guide (macOS Quartz), AI ethics principles (Illustrator)
+- [x] Finding: Word, Illustrator and web-print PDFs store correct logical order (diagnose_order: logical, 0.96-0.98); position-based rebuild made them worse. macOS Quartz stores letters reversed inside words with word order kept (diagnosed reversed_letters, but only 0.41: Quartz also reverses punctuation and numbers inside tokens). Chrome stores a jumbled order.
+- [x] Strategy (replaces geometry-first): stored text -> diagnose_order -> keep if logical, fix_order if reversed with confidence, rebuild from glyph positions only when the stored order is jumbled
+- [ ] Word PDFs: missing spaces between words in the text layer; lam-alef with hamza stored alef-first ("اإل" for "الإ"): candidate repair step, needs the maintainer's linguistic approval
+- [ ] Quartz: punctuation and numbers reversed inside tokens (reversed_letters repair and confidence)
 - [ ] load(), Limits, worker-process timeout, verdicts, fixtures, docs
 
 ## Phase 4: chunk and tokens

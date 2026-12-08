@@ -107,13 +107,20 @@ def main() -> None:
     peak = sum(torch.cuda.max_memory_allocated(i) for i in range(torch.cuda.device_count()))
     import transformers
 
+    versions = {
+        "model": args.model,
+        "transformers": transformers.__version__,
+        "torch": torch.__version__,
+        "dtype": str(dtype),
+        "gpus": gpus,
+        "peak_gpu_gb": round(peak / 2**30, 1),
+    }
     result = {
-        "versions": {"model": args.model, "transformers": transformers.__version__, "torch": torch.__version__,
-                     "dtype": str(dtype), "gpus": gpus, "peak_gpu_gb": round(peak / 2**30, 1)},
+        "versions": versions,
         "prompt": PROMPT,
         "card_prompt_sample": {"image": images[0].name if images else None, "output": card_sample},
         "pages": pages,
-    }  # fmt: skip
+    }
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print("wrote", args.out)
 

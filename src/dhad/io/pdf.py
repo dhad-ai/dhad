@@ -247,3 +247,25 @@ def read_page(
     if with_glyphs:
         data["glyphs"], data["spaces"] = glyphs, spaces
     return data
+
+
+def render_page(doc: Any, index: int, *, dpi: int, max_pixels: int) -> dict[str, Any]:
+    """Render a page to 8-bit grayscale for OCR, at ``dpi`` or lower to stay within ``max_pixels``.
+
+    Returns ``{"too_large": pixels}`` if even 72 dpi would exceed ``max_pixels``.
+    """
+    page = doc[index]
+    width_pt, height_pt = page.get_size()
+    pixels_at = (width_pt * dpi / 72) * (height_pt * dpi / 72)
+    if pixels_at > max_pixels:
+        dpi = int(dpi * (max_pixels / pixels_at) ** 0.5)
+        if dpi < 72:
+            return {"too_large": int((width_pt / 72) * (height_pt / 72) * 72 * 72)}
+    bitmap = page.render(scale=dpi / 72, grayscale=True, may_draw_forms=False)
+    return {
+        "pixels": bytes(bitmap.buffer),
+        "width": bitmap.width,
+        "height": bitmap.height,
+        "bytes_per_line": bitmap.stride,
+        "dpi": dpi,
+    }

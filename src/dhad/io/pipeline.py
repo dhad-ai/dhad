@@ -27,7 +27,7 @@ from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
 from dhad.order.detect import OrderDiagnosis, diagnose, is_arabic_letter
 from dhad.types import Issue, Page, PageSource, Verdict
 
-__all__ = ["GlyphSource", "RawPage", "build_pages"]
+__all__ = ["GlyphSource", "RawPage", "build_pages", "ocr_failed", "ocr_page"]
 
 _REPAIRABLE = ("reversed_line", "reversed_words", "reversed_letters")
 # Issues that mean dhad changed the text layer: the verdict becomes "repaired".
@@ -229,3 +229,80 @@ def build_pages(
             Page(number=raw.number, text=text, verdict=verdict, issues=tuple(issues), source=source)
         )
     return pages
+
+
+#: Below this mean confidence (0-100) an OCR'd page gets the warning ocr.low_confidence.
+#: A starting point chosen from a handful of pages (DECISIONS.md, ADR-0030).
+OCR_LOW_CONFIDENCE = 80.0
+
+
+def ocr_page(
+    page: Page,
+    *,
+    text: str,
+    confidence: float | None,
+    provider: str,
+    dpi: int | None,
+    repair_order: bool = True,
+) -> Page:
+    """``page`` (which needed OCR) with OCR text, checked like a text layer.
+
+    The order of the OCR text is diagnosed and repaired only if it is confidently
+    reversed (some engines emit visual order); the verdict comes from the same
+    rules as a text layer. The issues that made the
+    page need OCR are kept, followed by ``ocr.applied`` and, if the engine was
+    unsure, ``ocr.low_confidence``.
+    """
+    detail: list[tuple[str, str | int | float]] = [("provider", provider)]
+    if confidence is not None:
+        detail.append(("confidence", round(confidence, 1)))
+    if dpi:
+        detail.append(("dpi", dpi))
+    issues = list(page.issues)
+    applied = Issue(
+        code="ocr.applied",
+        message=f"the page had no usable text layer; its text was recognized with {provider}",
+        severity="info",
+        detail=tuple(detail),
+    )
+    if not text.strip():
+        issues += [
+            applied,
+            Issue(code="ocr.no_text", message="OCR found no text", severity="warning"),
+        ]
+        return Page(
+            number=page.number, text="", verdict="needs_ocr", issues=tuple(issues), source="ocr"
+        )
+    raw = RawPage(number=page.number, stored_text=text)
+    order_issues: list[Issue] = []
+    if repair_order:
+        text, _, order_issues = _order_page(
+            raw, None, None, repair_order=True, restore_spaces=False
+        )
+        # OCR engines emit logical order: act only on a confident reversal, and do not
+        # warn when a short page gives too little evidence either way.
+        order_issues = [i for i in order_issues if i.code != "order.uncertain"]
+    verdict, verdict_issues = judge(text, 0, 0)
+    issues += [applied, *order_issues, *verdict_issues]
+    if confidence is not None and confidence < OCR_LOW_CONFIDENCE:
+        issues.append(
+            Issue(
+                code="ocr.low_confidence",
+                message="the OCR engine was unsure of this page; check its text",
+                severity="warning",
+                detail=(("confidence", round(confidence, 1)), ("threshold", OCR_LOW_CONFIDENCE)),
+            )
+        )
+    return Page(number=page.number, text=text, verdict=verdict, issues=tuple(issues), source="ocr")
+
+
+def ocr_failed(page: Page, reason: str, *, code: str = "ocr.failed") -> Page:
+    """``page`` unchanged (still needs OCR), with an issue saying why OCR did not happen."""
+    issue = Issue(code=code, message=f"OCR was not applied: {reason}", severity="error")
+    return Page(
+        number=page.number,
+        text=page.text,
+        verdict=page.verdict,
+        issues=(*page.issues, issue),
+        source=page.source,
+    )

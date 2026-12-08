@@ -4,7 +4,7 @@ Arabic-correct text for AI pipelines. One line.
 
 > **Alpha (0.0.1a1).** The released version has text normalization only; repairing
 > reversed text, loading PDFs, chunking and token reports are in `main` for the
-> next release. OCR is planned, not built.
+> next release, together with OCR for scanned pages.
 > The API of `normalize()` and `explain()` is stable; everything else may change.
 
 ## Install
@@ -54,7 +54,10 @@ for page in doc.pages:
 ```
 
 Each page says whether its text can be trusted, and why. See
-[docs/load.md](docs/load.md), including what it does not do yet.
+[docs/load.md](docs/load.md), including what it does not do yet. Scanned pages
+and images can be recognized with OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())`
+(`pip install "dhad[ocr]"`; the Arabic model is downloaded only if you pass
+`allow_download=True`). See [docs/ocr.md](docs/ocr.md).
 
 ## Repair reversed Arabic (in the next release)
 
@@ -113,7 +116,7 @@ dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
-- It does not run OCR yet. This is planned for 0.1.0.
+- It does not recognize handwriting, and OCR'd digits, dates and Latin words need checking (see [docs/ocr.md](docs/ocr.md)).
 - It does not split text by meaning (semantic chunking); chunk boundaries are structural.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.

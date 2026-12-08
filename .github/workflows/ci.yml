@@ -58,6 +58,25 @@ jobs:
       - run: uv run mypy --python-version ${{ matrix.python }}
       - run: uv run pytest --cov --cov-report=term --cov-fail-under=90
 
+  ocr:
+    name: OCR with the real Arabic model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: download the pinned ara.traineddata and check its SHA-256 (ADR-0029)
+        run: |
+          mkdir -p "$RUNNER_TEMP/tessdata"
+          curl -sSfL -o "$RUNNER_TEMP/tessdata/ara.traineddata" \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/9ddc24e750eec0994223a9edc3fcb434a2244f3b/ara.traineddata
+          echo "ab9d157d8e38ca00e7e39c7d5363a5239e053f5b0dbdb3167dde9d8124335896  $RUNNER_TEMP/tessdata/ara.traineddata" | sha256sum -c -
+          echo "DHAD_TESSDATA=$RUNNER_TEMP/tessdata" >> "$GITHUB_ENV"
+          echo "DHAD_REQUIRE_OCR=1" >> "$GITHUB_ENV"
+      - run: uv run pytest tests/test_ocr.py -p no:cacheprovider -rA -k real
+
   build:
     name: build sdist + wheel
     runs-on: ubuntu-latest
@@ -141,4 +160,4 @@ jobs:
           python-version: "3.12"
       # Scans ONLY the wheel's runtime dependency closure in a fresh venv; the dev
       # environment (which contains MPL-2.0 hypothesis) is never scanned.
-      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl --extras pdf,tokens
+      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl --extras pdf,tokens,ocr

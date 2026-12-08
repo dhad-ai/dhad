@@ -14,7 +14,7 @@ __all__ = ["Chunk", "Document", "Issue", "Page", "PageSource", "Severity", "Verd
 
 Verdict = Literal["ok", "repaired", "needs_ocr", "mixed", "empty"]
 Severity = Literal["info", "warning", "error"]
-PageSource = Literal["text-layer", "rebuilt-from-positions", "plain", "none"]
+PageSource = Literal["text-layer", "rebuilt-from-positions", "plain", "ocr", "none"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

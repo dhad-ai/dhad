@@ -16,3 +16,8 @@ Ideas that came up outside the current phase. Not commitments.
 - **Dictionary-based word segmentation for glued words** (from ADR-0026): split
   glued tokens on rebuilt or reversed pages, where gap-based restoration is not
   applied. Needs an openly licensed Arabic word list (license review first).
+
+- **OCR quality on real scans** (from ADR-0030): use Tesseract's per-word confidences to mark or drop noise from stamps and logos; a second pass for digits and dates (they were often misread); detect Latin runs and re-read them with `eng`.
+- **MinerU adapter** (maintainer decision, ADR-0029): an optional OCR provider for users who install MinerU, forcing telemetry off and local parsing (or refusing). Planned with the Phase 6 integrations.
+
+- **Memory cap for the worker process** (from the Phase 5 review): `RLIMIT_AS` on POSIX, a job object on Windows, so a PDF whose embedded images are huge cannot exhaust memory while rendering or reading.

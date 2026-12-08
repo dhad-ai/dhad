@@ -13,7 +13,9 @@ clean = dhad.normalize(doc.text, "search")  # load() does not normalize
 
 `dhad.load` reads PDF, plain text (`.txt`, `.text`) and Markdown (`.md`,
 `.markdown`) files. Text files are split into pages at form feeds (`\f`).
-Images are accepted but get the verdict `needs_ocr`: dhad has no OCR yet.
+Images (PNG, JPEG, TIFF, BMP, WebP; GIF is accepted but never OCR'd) get the verdict `needs_ocr` unless you
+pass an OCR provider: `dhad.load(path, ocr=dhad.ocr.tesseract())` recognizes
+image files and the PDF pages that need OCR (see [ocr.md](ocr.md)).
 `doc.text` joins the pages whose verdict is not `needs_ocr` (their text is
 empty or unusable); read `doc.pages` to see which pages were left out.
 
@@ -122,6 +124,7 @@ dhad.load(path, limits=dhad.Limits(max_file_bytes=200 * 2**20, max_pages=5000, p
 | `max_chars_per_page` | 100,000 | the page is skipped: verdict `needs_ocr`, issue `page.too_large` (error) |
 | `page_timeout_s` | 30 s | the page is skipped: verdict `needs_ocr`, issue `page.timeout` (error); reading continues with a fresh worker |
 | `max_consecutive_timeouts` | 3 | after this many timeouts in a row, the remaining pages are skipped (issue `page.skipped`) |
+| `max_ocr_pixels` | 50,000,000 | a page is rendered for OCR at a lower resolution; an image file declaring more is not read (issue `ocr.too_large`) |
 | `max_total_s` | 600 s | the remaining pages are skipped (issue `page.skipped`); the time is shared by reading the text layers and, for pages that need it, the glyph positions. With `isolate=True`, opening the file, each page's time limit and each worker restart are cut to the time left, so the overrun is a few seconds; with `isolate=False` a slow page can overrun it |
 
 By default (`isolate=True`) PDF pages are read in a separate Python process
@@ -140,7 +143,8 @@ the reader process has the same permissions as your program.
 
 ## What `load` does not do
 
-* **No OCR.** Pages that need it are marked `needs_ocr`; OCR is planned.
+* **No OCR unless you ask for it.** Pages that need it are marked `needs_ocr`;
+  pass `ocr=` to recognize them (see [ocr.md](ocr.md)).
 * **No normalization.** Apply `dhad.normalize(text, profile)`; all profiles but
   `quran-safe` also restore lam-alef ligatures that Word and macOS store
   alef-first (`fix_lam_alef_order`).

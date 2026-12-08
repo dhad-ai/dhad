@@ -18,6 +18,10 @@ class Limits:
       takes longer is abandoned and the worker process restarted (``page.timeout``).
     * ``max_consecutive_timeouts``: after this many timeouts in a row the remaining
       pages are skipped (``page.skipped``): a file of slow pages fails fast.
+    * ``max_ocr_pixels``: a page is rendered for OCR at a lower resolution if needed
+      to stay under this many pixels; an image file declaring more is not read
+      (``ocr.too_large``). This caps the rendered page, not the memory PDFium
+      uses while decoding images embedded in it.
     * ``max_total_s``: reading stops when the whole document has taken this long;
       the remaining pages are skipped (``page.skipped``). Checked between pages;
       with ``isolate=True`` opening the file, each page's time limit and each
@@ -31,6 +35,7 @@ class Limits:
     page_timeout_s: float = 30.0
     max_consecutive_timeouts: int = 3
     max_total_s: float = 600.0
+    max_ocr_pixels: int = 50_000_000
 
     def __post_init__(self) -> None:
         values = (
@@ -40,6 +45,7 @@ class Limits:
             self.page_timeout_s,
             self.max_consecutive_timeouts,
             self.max_total_s,
+            self.max_ocr_pixels,
         )
         if any(v <= 0 for v in values):
             raise ValueError("limits must be positive")

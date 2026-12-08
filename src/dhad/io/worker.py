@@ -50,8 +50,11 @@ class PageReader:
     #: The worker command; tests replace it with deliberately slow or broken ones.
     command: tuple[str, ...] = (sys.executable, "-c", _BOOTSTRAP)
 
-    def __init__(self, path: str, password: str | None, open_timeout: float = 60.0) -> None:
+    def __init__(
+        self, path: str, password: str | None, open_timeout: float = 60.0, *, image: bool = False
+    ) -> None:
         self.path, self.password, self.open_timeout = path, password, open_timeout
+        self.image = image  # an image file to OCR, not a PDF
         self._proc: subprocess.Popen[str] | None = None
         self._pump_thread: threading.Thread | None = None
         self._lines: queue.Queue[str | None] = queue.Queue()
@@ -72,7 +75,8 @@ class PageReader:
                 target=self._pump, args=(self._proc, self._lines), daemon=True
             )
             self._pump_thread.start()
-            reply = self._request({"path": self.path, "password": self.password}, open_timeout)
+            opening = {"path": self.path, "password": self.password, "image": self.image}
+            reply = self._request(opening, open_timeout)
         except BaseException:
             self.close()
             raise
@@ -80,7 +84,7 @@ class PageReader:
             self.close()
             reason = (reply or {}).get("error") or (reply or {}).get("crashed") or "no answer"
             reason = str(reason)
-            prefix = "could not open PDF: "
+            prefix = "could not open the image: " if self.image else "could not open PDF: "
             raise InputError(reason if reason.startswith(prefix) else prefix + reason)
         return int(reply["pages"])
 
@@ -135,7 +139,28 @@ class PageReader:
         restart, as the caller will read no more pages). If the restart fails,
         the result also has ``"restart_failed"``.
         """
-        reply = self._request({"page": index, "glyphs": glyphs, "max_chars": max_chars}, timeout)
+        message = {"page": index, "glyphs": glyphs, "max_chars": max_chars}
+        return self.call(message, timeout, restart_within=restart_within)
+
+    def ocr(
+        self,
+        index: int,
+        timeout: float,
+        *,
+        spec: dict[str, Any] | None,
+        dpi: int,
+        max_pixels: int,
+        restart_within: float | None = None,
+    ) -> dict[str, Any]:
+        """Render a page for OCR and, with a built-in provider ``spec``, recognize it."""
+        message = {"page": index, "ocr": spec, "dpi": dpi, "max_pixels": max_pixels}
+        return self.call(message, timeout, restart_within=restart_within)
+
+    def call(
+        self, message: dict[str, Any], timeout: float, *, restart_within: float | None = None
+    ) -> dict[str, Any]:
+        """Send one request; on a timeout or crash, restart the worker (see ``read``)."""
+        reply = self._request(message, timeout)
         if reply is not None and "crashed" not in reply:
             return reply
         self.close()
@@ -181,12 +206,18 @@ def main() -> int:
     from dhad.io.pdf import open_pdf, read_page
 
     doc = None
+    image_path: str | None = None
     for line in sys.stdin:
         try:
             message = json.loads(line)
-            if "path" in message:
+            if "path" in message and message.get("image"):
+                image_path = str(message["path"])
+                reply: dict[str, Any] = {"pages": 1}
+            elif "path" in message:
                 doc = open_pdf(message["path"], message.get("password"))
-                reply: dict[str, Any] = {"pages": len(doc)}
+                reply = {"pages": len(doc)}
+            elif "ocr" in message:
+                reply = _ocr_page(doc, message, image_path)
             else:
                 reply = read_page(
                     doc,
@@ -201,3 +232,40 @@ def main() -> int:
         reply_channel.write(json.dumps(reply) + "\n")
         reply_channel.flush()
     return 0
+
+
+def _ocr_page(doc: Any, message: dict[str, Any], image_path: str | None) -> dict[str, Any]:
+    """Render a page; with a built-in provider spec, also recognize it here.
+
+    Replies ``{"ocr_text", "ocr_confidence", "dpi"}`` (built-in provider),
+    ``{"pixels_b64", "width", "height", "bytes_per_line", "dpi"}`` (no spec: the
+    parent runs its own provider), or ``{"too_large": n}``.
+    """
+    import base64
+
+    from dhad.io.pdf import render_page
+    from dhad.ocr._tesseract import TesseractOcr
+    from dhad.ocr.base import OcrImage
+
+    spec = message["ocr"]
+    if image_path is not None:  # an image file: the built-in provider reads it directly
+        if spec is None or spec.get("kind") != "tesseract":
+            return {
+                "error": "image files are recognized in the worker by the built-in provider only"
+            }
+        result = TesseractOcr.from_spec(spec).recognize(OcrImage(path=image_path, dpi=0))
+        return {"ocr_text": result.text, "ocr_confidence": result.confidence, "dpi": 0}
+    image = render_page(
+        doc, int(message["page"]), dpi=int(message["dpi"]), max_pixels=int(message["max_pixels"])
+    )
+    if "too_large" in image:
+        return image
+    if spec is None:
+        return {
+            "pixels_b64": base64.b64encode(image.pop("pixels")).decode("ascii"),
+            **image,
+        }
+    if spec.get("kind") != "tesseract":
+        return {"error": f"unknown OCR provider {spec.get('kind')!r}"}
+    result = TesseractOcr.from_spec(spec).recognize(OcrImage(**image))
+    return {"ocr_text": result.text, "ocr_confidence": result.confidence, "dpi": image["dpi"]}

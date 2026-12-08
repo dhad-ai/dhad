@@ -19,6 +19,7 @@ status, install size).
 | `tokens` | tiktoken | >=0.14,<1 (0.14.0 tested) | MIT | Counting tokens with OpenAI encodings (ADR-0027). Encoding files are read from the local cache only unless the caller passes `allow_download=True`. |
 | `tokens` | tokenizers | >=0.23,<1 (0.23.3 tested) | Apache-2.0 | Counting tokens with Hugging Face tokenizers (ADR-0027). |
 | `tokens` | huggingface-hub | >=1,<3 (2.6.0 tested) | Apache-2.0 | Finding a model's `tokenizer.json` in the local cache (`local_files_only=True` unless `allow_download=True`). |
+| `ocr` | tesserocr | >=2.13,<3 (2.13.0 tested) | MIT | Tesseract OCR for pages without a usable text layer (ADR-0029). Its wheels bundle Tesseract 5.5 (Apache-2.0) and its libraries; the Windows wheel's bundled licenses (read 2026-12-08, `dist-info/licenses/.wheel-licenses/`) include Leptonica (BSD-2), ICU (Unicode), OpenSSL (Apache-2.0), libcurl (curl), libxml2 (MIT), libarchive, zlib, zstd, lz4, libpng, libjpeg-turbo, libtiff, libwebp, giflib, openjpeg, libssh2, krb5, bzip2, liblzma, lerc, libdeflate, libpsl, ca-certificates, **libiconv (LGPL, a separate DLL)** and the Microsoft C++ runtime; the maintainer approved these. The Linux and macOS wheels must be read the same way before a release. Tesserocr does not need Pillow. |
 
 Packages the `tokens` extra pulls in (2026-12-08, 25 packages with `pdf`): all MIT, BSD, Apache-2.0 or PSF, except
 certifi (MPL-2.0, through tiktoken -> requests), tqdm (MPL-2.0 AND MIT, through huggingface-hub), regex
@@ -39,6 +40,8 @@ not produced by a repo script): tiktoken with its dependencies 5.7 MB, tokenizer
 
 | Item | Version | License | Use |
 |---|---|---|---|
+| Tesseract `ara.traineddata` (tessdata_best) | commit 9ddc24e7 (2017-09-14), sha256 `ab9d157d...5896`, 12.6 MB | Apache-2.0 | OCR model; **not shipped**: downloaded only with `allow_download=True` (or provided by the user) into the user cache; downloaded in the CI `ocr` job for one test. |
+| `tests/data/ocr/arabic-lines.jpg` and `.txt` | made with `scripts/make_ocr_fixture.py`, 2026-12-08 | Apache-2.0 (text written for dhad); rendered with Noto Naskh Arabic (OFL-1.1) | OCR test image (three lines of dhad's own text); test data only. |
 | Noto Naskh Arabic (variable), `tests/data/fonts/` | from google/fonts, 2026-12-08 (sha256 `67b5a525...b72f`) | SIL Open Font License 1.1 (`tests/data/fonts/OFL-NotoNaskhArabic.txt`) | Test fixtures only; not shipped in the wheel. |
 
 ## Dev-only (not distributed)
@@ -66,6 +69,7 @@ the GitHub repository's license field.
 | actionlint | 1.7.12 | MIT | GitHub Actions workflow lint (binary, CI and local) |
 | hatchling | (build backend, ≥1.25) | MIT | builds sdist and wheel; not a runtime dependency |
 | uv | 0.13.13 (local) | Apache-2.0 OR MIT | environment and tool management |
+| Pillow | (any, not in `uv.lock`) | MIT-CMU | only for `scripts/make_ocr_fixture.py`, run by hand in a separate environment |
 
 Transitive dev-only dependencies with non-allowlisted licenses, for awareness:
 `pathspec` (MPL-2.0, via mypy). Like hypothesis, it is never distributed.

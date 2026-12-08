@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())` recognizes PDF pages without a
+  usable text layer and image files, with Tesseract (new `dhad[ocr]` extra). The
+  Arabic model is downloaded only with `allow_download=True` (pinned, SHA-256
+  checked, logged). OCR'd pages have `source="ocr"` and issues `ocr.applied`,
+  `ocr.low_confidence`, ...; any object with `name` and `recognize()` can be a
+  provider. Image headers are checked against `Limits.max_ocr_pixels` before
+  decoding. See `docs/ocr.md`.
 - `dhad.chunk()`: split text or a loaded document into token-budgeted chunks at
   headings, paragraphs, sentences, then `؛`/`،` and spaces; never inside a word;
   chunks keep page numbers, source and heading. `Document.normalized()`. See

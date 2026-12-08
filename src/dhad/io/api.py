@@ -11,7 +11,8 @@ from typing import Any
 from dhad.errors import InputError, ProfileError, ResourceLimitError, UnsupportedFormatError
 from dhad.io.geometry import Glyph
 from dhad.io.limits import DEFAULT_LIMITS, Limits
-from dhad.io.pipeline import GlyphSource, RawPage, build_pages
+from dhad.io.pipeline import GlyphSource, RawPage, build_pages, ocr_failed, ocr_page
+from dhad.ocr.base import OcrImage, OcrProvider
 from dhad.types import Document, Issue, Page
 
 __all__ = ["load"]
@@ -30,14 +31,16 @@ def load(
     repair_order: bool = True,
     restore_spaces: bool = True,
     isolate: bool = True,
+    ocr: OcrProvider | None = None,
 ) -> Document:
     """Load a PDF, text or Markdown file into pages of logical-order text.
 
     Each page gets a verdict: ``"ok"``, ``"repaired"`` (dhad changed the text
     layer: order repaired, lost word spaces restored, or lines rebuilt from glyph
     positions), ``"needs_ocr"``, ``"mixed"`` or ``"empty"``, and issues saying
-    why. Images get ``"needs_ocr"`` (OCR is not built in yet). The text is not
-    normalized: apply ``dhad.normalize`` with the profile you need.
+    why. Without ``ocr``, pages with no usable text and image files get
+    ``"needs_ocr"``. The text is not normalized: apply ``dhad.normalize`` with
+    the profile you need.
 
     Args:
         path: the file. Only the file name is kept in ``Document.source``.
@@ -51,6 +54,9 @@ def load(
         isolate: read PDF pages in a separate process, so the per-page time
             limit can be enforced (default True). With False, pages are read in
             this process and the time limit is not enforced.
+        ocr: an OCR provider, e.g. ``dhad.ocr.tesseract()``. Only pages whose
+            verdict is ``"needs_ocr"`` (and image files) are recognized; their
+            ``source`` becomes ``"ocr"``. Default None: no OCR.
 
     Raises:
         InputError: the file cannot be read (missing, corrupt, wrong password,
@@ -62,6 +68,10 @@ def load(
     """
     if language not in LANGUAGES:
         raise ProfileError(f"unsupported language {language!r}; supported: ar")
+    if ocr is not None:
+        if not isinstance(ocr, OcrProvider):
+            raise TypeError("ocr must have a name and recognize(image), e.g. dhad.ocr.tesseract()")
+        _dpi(ocr)  # check it before reading anything
     limits = limits or DEFAULT_LIMITS
     file = Path(path).resolve()
     if not file.is_file():
@@ -77,11 +87,11 @@ def load(
         magic = handle.read(5)
     if suffix == ".pdf" or magic == b"%PDF-":
         steps = {"repair_order": repair_order, "restore_spaces": restore_spaces}
-        pages = _load_pdf(file, password, limits, isolate, steps)
+        pages = _load_pdf(file, password, limits, isolate, steps, ocr)
     elif suffix in TEXT_SUFFIXES:
         pages = build_pages(_read_text(file), repair_order=repair_order, plain=True)
     elif suffix in IMAGE_SUFFIXES:
-        return _image_document(file, language)
+        pages = [_image_page(file, limits, isolate, ocr, repair_order)]
     else:
         raise UnsupportedFormatError(
             f"{file.name}: unsupported file type {suffix or '(none)'}; "
@@ -166,7 +176,12 @@ def _glyph_source(read: PageRead, limits: Limits, deadline: float) -> GlyphSourc
 
 
 def _load_pdf(
-    file: Path, password: str | None, limits: Limits, isolate: bool, steps: dict[str, bool]
+    file: Path,
+    password: str | None,
+    limits: Limits,
+    isolate: bool,
+    steps: dict[str, bool],
+    ocr: OcrProvider | None,
 ) -> list[Page]:
     from dhad.io.pdf import _pdfium
 
@@ -191,7 +206,21 @@ def _load_pdf(
 
             raw_pages = _read_all(reader.page_count, read, limits, deadline)
             source = _glyph_source(read, limits, deadline)
-            return build_pages(raw_pages, glyph_source=source, **steps)
+            pages = build_pages(raw_pages, glyph_source=source, **steps)
+            if ocr is None:
+                return pages
+
+            def render(index: int, spec: dict[str, Any] | None, timeout: float) -> dict[str, Any]:
+                return reader.ocr(
+                    index,
+                    timeout,
+                    spec=spec,
+                    dpi=_dpi(ocr),
+                    max_pixels=limits.max_ocr_pixels,
+                    restart_within=deadline - time.monotonic(),
+                )
+
+            return _apply_ocr(pages, render, ocr, limits, deadline, steps["repair_order"])
         finally:
             reader.close()
 
@@ -212,7 +241,22 @@ def _load_pdf(
 
         raw_pages = _read_all(len(doc), read_local, limits, deadline)
         source = _glyph_source(read_local, limits, deadline)
-        return build_pages(raw_pages, glyph_source=source, **steps)
+        pages = build_pages(raw_pages, glyph_source=source, **steps)
+        if ocr is None:
+            return pages
+
+        def render_local(index: int, spec: dict[str, Any] | None, timeout: float) -> dict[str, Any]:
+            del spec, timeout  # in this process the provider is called directly
+            from dhad.io.pdf import render_page
+
+            try:
+                return render_page(doc, index, dpi=_dpi(ocr), max_pixels=limits.max_ocr_pixels)
+            except Exception as exc:  # a bad page must not lose the others
+                return {"error": f"{type(exc).__name__}: {exc}"}
+
+        return _apply_ocr(
+            pages, render_local, ocr, limits, deadline, steps["repair_order"], in_process=True
+        )
     finally:
         doc.close()
 
@@ -225,11 +269,153 @@ def _check_pages(file: Path, count: int, limits: Limits) -> None:
         )
 
 
-def _image_document(file: Path, language: str) -> Document:
-    issue = Issue(
-        code="ocr.not_available",
-        message="this is an image; it needs OCR, which dhad does not provide yet",
-        severity="warning",
+# Pages whose reading failed are not sent to OCR: a hostile page should not get a second try.
+_UNREADABLE = frozenset({"page.timeout", "page.too_large", "page.skipped", "page.error"})
+
+#: Renders (and, for the built-in provider, recognizes) one page:
+#: ``(index, provider spec or None, time limit)`` -> worker-style reply.
+PageRender = Callable[[int, "dict[str, Any] | None", float], dict[str, Any]]
+
+
+def _dpi(ocr: OcrProvider) -> int:
+    dpi = getattr(ocr, "dpi", 300)
+    if isinstance(dpi, bool) or not isinstance(dpi, int) or not 72 <= dpi <= 600:
+        raise ValueError(f"the OCR provider's dpi must be an integer from 72 to 600, not {dpi!r}")
+    return dpi
+
+
+def _spec(ocr: OcrProvider) -> dict[str, Any] | None:
+    from dhad.ocr._tesseract import TesseractOcr
+
+    return ocr.to_spec() if isinstance(ocr, TesseractOcr) else None
+
+
+def _apply_ocr(
+    pages: list[Page],
+    render: PageRender,
+    ocr: OcrProvider,
+    limits: Limits,
+    deadline: float,
+    repair_order: bool,
+    *,
+    in_process: bool = False,
+) -> list[Page]:
+    """OCR the pages that need it (verdict needs_ocr, not failed), within the limits.
+
+    Stops like the first reading pass: when the document's time is used up, after
+    ``max_consecutive_timeouts`` OCR timeouts in a row, or if the worker cannot be
+    restarted; the remaining pages get ``ocr.skipped``.
+    """
+    spec = None if in_process else _spec(ocr)
+    out = []
+    consecutive = 0
+    stop = ""
+    for page in pages:
+        if page.verdict != "needs_ocr" or any(i.code in _UNREADABLE for i in page.issues):
+            out.append(page)
+            continue
+        remaining = deadline - time.monotonic()
+        if not stop and remaining <= 0:
+            stop = f"the document took longer than max_total_s ({limits.max_total_s:g} s)"
+        if stop:
+            out.append(ocr_failed(page, stop, code="ocr.skipped"))
+            continue
+        data = render(page.number - 1, spec, min(limits.page_timeout_s, remaining))
+        consecutive = consecutive + 1 if data.get("timed_out") else 0
+        if consecutive >= limits.max_consecutive_timeouts:
+            stop = f"OCR of {consecutive} pages in a row took longer than the page time limit"
+        if data.get("restart_failed"):
+            stop = f"the page reader could not be restarted: {data['restart_failed']}"
+        out.append(_ocr_reply(page, data, ocr, repair_order))
+    return out
+
+
+def _ocr_reply(page: Page, data: dict[str, Any], ocr: OcrProvider, repair_order: bool) -> Page:
+    if data.get("timed_out"):
+        return ocr_failed(page, "it took longer than page_timeout_s", code="ocr.timeout")
+    if "too_large" in data:
+        return ocr_failed(page, "the page is too large to render for OCR", code="ocr.too_large")
+    if "error" in data:
+        return ocr_failed(page, str(data["error"]))
+    if "ocr_text" in data:  # recognized in the worker
+        text, confidence = str(data["ocr_text"]), data.get("ocr_confidence")
+    else:
+        import base64
+
+        pixels = data["pixels"] if "pixels" in data else base64.b64decode(data["pixels_b64"])
+        image = OcrImage(
+            pixels=pixels,
+            width=int(data["width"]),
+            height=int(data["height"]),
+            bytes_per_line=int(data["bytes_per_line"]),
+            dpi=int(data["dpi"]),
+        )
+        try:
+            result = ocr.recognize(image)
+        except Exception as exc:  # the provider's failure must not lose the other pages
+            return ocr_failed(page, f"{type(exc).__name__}: {exc}")
+        text, confidence = result.text, result.confidence
+    return ocr_page(
+        page,
+        text=text,
+        confidence=None if confidence is None else float(confidence),
+        provider=ocr.name,
+        dpi=int(data["dpi"]),
+        repair_order=repair_order,
     )
-    page = Page(number=1, text="", verdict="needs_ocr", issues=(issue,), source="none")
-    return Document(pages=(page,), source=file.name, language=language)
+
+
+def _image_page(
+    file: Path, limits: Limits, isolate: bool, ocr: OcrProvider | None, repair_order: bool
+) -> Page:
+    if ocr is None:
+        issue = Issue(
+            code="ocr.not_available",
+            message="this is an image; pass ocr=dhad.ocr.tesseract() to recognize its text",
+            severity="warning",
+        )
+        return Page(number=1, text="", verdict="needs_ocr", issues=(issue,), source="none")
+    page = Page(
+        number=1,
+        text="",
+        verdict="needs_ocr",
+        issues=(Issue(code="page.image", message="the file is an image", severity="info"),),
+        source="none",
+    )
+    from dhad.ocr.images import image_size
+
+    size = image_size(file)
+    if size is None:
+        return ocr_failed(
+            page, "the image format or header could not be read", code="ocr.unsupported_image"
+        )
+    pixels = size[0] * size[1]
+    if pixels > limits.max_ocr_pixels:
+        return ocr_failed(
+            page,
+            f"the image declares {pixels} pixels; the limit is {limits.max_ocr_pixels}",
+            code="ocr.too_large",
+        )
+    spec = _spec(ocr)
+    if isolate and spec is not None:
+        from dhad.io.worker import PageReader
+
+        open_timeout = min(max(60.0, limits.page_timeout_s), limits.max_total_s)
+        reader = PageReader(str(file), None, open_timeout=open_timeout, image=True)
+        try:
+            data = reader.ocr(
+                0, limits.page_timeout_s, spec=spec, dpi=0, max_pixels=limits.max_ocr_pixels
+            )
+        finally:
+            reader.close()
+        return _ocr_reply(
+            page, {**data, "dpi": 0} if "ocr_text" in data else data, ocr, repair_order
+        )
+    try:
+        result = ocr.recognize(OcrImage(path=str(file), dpi=0))
+    except Exception as exc:  # report, do not raise: like a page that failed
+        return ocr_failed(page, f"{type(exc).__name__}: {exc}")
+    return ocr_page(
+        page, text=result.text, confidence=result.confidence, provider=ocr.name, dpi=None,
+        repair_order=repair_order,
+    )  # fmt: skip

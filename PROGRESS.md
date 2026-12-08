@@ -82,7 +82,17 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Maintainer (2026-12-08): Arabic of the parallel sample approved; Phase 4 API approved (ADR-0028)
 
 ## Phase 5: OCR provider
-- [ ] not started
+
+- [x] Measured Tesseract, RapidOCR, MinerU and QARI-OCR on Arabic pages (informal); maintainer chose Tesseract via tesserocr for `dhad[ocr]`, model by opt-in download (ADR-0029); MinerU as an optional adapter; LightRAG for Phase 6
+- [x] Plan (written before code; OCR only for pages that need it; worker isolation; pixel limits)
+- [x] `dhad/ocr/`: `OcrProvider` protocol, `OcrImage`, `OcrResult`; `dhad.ocr.tesseract()` with pinned `ara.traineddata` (SHA-256), cache folder, opt-in logged download; image header reader (PNG, JPEG, GIF, BMP, TIFF, WebP) for pixel limits
+- [x] `load(path, ocr=...)`: PDF pages with verdict needs_ocr and image files; built-in provider runs in the worker; custom providers get rendered pixels; same verdict rules; `source="ocr"`; issues `ocr.applied`, `ocr.low_confidence` (below 80), `ocr.no_text`, `ocr.failed`, `ocr.timeout`, `ocr.too_large`, `ocr.unsupported_image`, `ocr.skipped`; `Limits.max_ocr_pixels` (ADR-0030)
+- [x] Tests: fake provider for every path; real Tesseract on a committed image of dhad's own text (image file and PDF), run in a new CI job that downloads the pinned model and fails if it is missing
+- [x] Real scans from corpus/private (4 public documents): body text mostly readable, stamps add noise, digits and dates often misread (shown to the maintainer, not committed)
+- [x] docs/ocr.md (examples run in tests), docs/load.md, README, CHANGELOG, THIRD_PARTY (tesserocr bundled libraries, model, fixture)
+- [ ] MinerU adapter: moved to Phase 6 with the other integrations (IDEAS.md)
+- [x] Fresh review: blocker (a GIF's header does not bound its frames; GIF and animated WebP now refused) and 6 should-fix (CI job could skip, numbers in docs, time limits overstated, OCR pass ignored consecutive timeouts and failed restarts, rendering memory not capped (documented; IDEAS), broken table) plus nits, all fixed
+- [ ] Maintainer: approve the Phase 5 API; verify OCR output on real scanned pages from corpus/private
 
 ## Phase 6: integrations and CLI
 - [ ] not started

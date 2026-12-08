@@ -20,6 +20,7 @@ Requires `uv` on PATH. Exit codes: 0 all allowed, 1 a license is not allowed,
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -50,11 +51,13 @@ ALLOWED: frozenset[str] = frozenset(
 )
 
 # Reviewed per-package exceptions:
-# {"package-name": (declared license, reviewed versions, reason)}.
-# An exception applies only to the reviewed versions, and only while they declare
-# exactly the reviewed string: a new release (which may bundle other licenses
-# under the same string) fails the check until it is reviewed and added.
-EXCEPTIONS: dict[str, tuple[str, frozenset[str], str]] = {
+# {"package-name": (declared license, reviewed versions or None for any, reason)}.
+# An exception applies only while the package declares exactly the reviewed
+# string, or, for a package that declares a whole license text, a text with the
+# reviewed SHA-256 ("sha256:<hex>"); with a version set, only to those versions,
+# so a new release fails the check until it is reviewed and added.
+# MPL-2.0 is not in ALLOWED: each MPL package is approved here, by name.
+EXCEPTIONS: dict[str, tuple[str, frozenset[str] | None, str]] = {
     # Declared as "BSD-3-Clause, Apache-2.0, dependency licenses". The bundled PDFium
     # binary's licenses (dist-info/licenses/BUILD_LICENSES) were read on 2026-12-08:
     # Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL), Unicode v3; GPL only
@@ -65,6 +68,28 @@ EXCEPTIONS: dict[str, tuple[str, frozenset[str], str]] = {
         frozenset({"5.15.2"}),
         "reviewed 2026-12-08: permissive, see docs/THIRD_PARTY.md",
     ),
+    # The [tokens] extra, approved by the maintainer on 2026-12-08 (ADR-0027).
+    "tiktoken": (
+        "sha256:418cb499b436128d653d79941333a5437b7be2ea9213dcc2f04d15d5d2c51d86",
+        None,
+        "declares the full MIT license text (read 2026-12-08, tiktoken 0.14.0)",
+    ),
+    "certifi": (
+        "MPL-2.0; Mozilla Public License 2.0 (MPL 2.0)",
+        None,
+        "MPL-2.0, approved for the tokens extra (via tiktoken -> requests)",
+    ),
+    "tqdm": (
+        "MPL-2.0 AND MIT",
+        None,
+        "MPL-2.0, approved for the tokens extra (via huggingface-hub)",
+    ),
+    "regex": (
+        "Apache-2.0 AND CNRI-Python",
+        None,
+        "CNRI-Python is a permissive, OSI-approved license; approved for the tokens extra",
+    ),
+    "packaging": ("Apache-2.0 OR BSD-2-Clause", None, "either license is allowed"),
 }
 
 PIP_LICENSES = "pip-licenses==6.0.1"
@@ -84,8 +109,13 @@ def disallowed(packages: list[dict[str, str]]) -> list[str]:
     for pkg in packages:
         name, version, declared = pkg["Name"], pkg["Version"], pkg["License"]
         exception = EXCEPTIONS.get(name.lower())
-        if exception is not None and declared == exception[0] and version in exception[1]:
-            continue
+        if exception is not None:
+            reviewed, versions, _reason = exception
+            text = declared
+            if reviewed.startswith("sha256:"):
+                text = "sha256:" + hashlib.sha256(declared.encode("utf-8")).hexdigest()
+            if text == reviewed and (versions is None or version in versions):
+                continue
         parts = [p.strip() for p in declared.split(";") if p.strip()]
         bad = [p for p in parts if p not in ALLOWED] or ([] if parts else ["<none declared>"])
         if bad:

@@ -141,4 +141,4 @@ jobs:
           python-version: "3.12"
       # Scans ONLY the wheel's runtime dependency closure in a fresh venv; the dev
       # environment (which contains MPL-2.0 hypothesis) is never scanned.
-      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl --extras pdf
+      - run: uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl --extras pdf,tokens

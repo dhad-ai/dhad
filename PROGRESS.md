@@ -68,7 +68,18 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [ ] Maintainer sign-off: pypdfium2's bundled licenses on musllinux (libgcc/libstdc++ under the GCC Runtime Library Exception) and FreeType (FTL)
 
 ## Phase 4: chunk and tokens
-- [ ] not started
+
+- [x] Maintainer decisions: `tokens` extra with tiktoken and Hugging Face tokenizers (ADR-0027); Q8: tokenizer required, offline unless `allow_download=True`
+- [x] Plan (tests first, all offline with tiny in-memory tokenizers)
+- [x] `dhad.tokens.counter()`: "chars", tiktoken, Hugging Face (hub id, tokenizer.json, objects), any TokenCounter; offline guard (tiktoken read_file replaced in the loading thread, URLs only; HF local_files_only first); downloads logged; `fallback="chars"`
+- [x] `dhad.chunk()`: headings (Markdown, outside code fences), paragraphs, pages, then sentences / ؛ / ، / spaces; never inside a word; page spans; whole-unit overlap within a section; galloping + binary search (tokenizer work about 19x the input on the worst case, was about 1,300x)
+- [x] `Document.normalized()`, `Chunk`
+- [x] `dhad.tokens.report()` with an Arabic-English sample written for dhad; cost only with a given price
+- [x] `dhad.Manifest`: resolved steps, tokenizer, budget; JSON save/load (strict); `check()` (steps, language, tokenizer; version as info), `normalize()`
+- [x] docs/chunking.md (every example runs in tests); README, CHANGELOG, STANDARDS_ALIGNMENT, DESIGN Q8
+- [x] End-to-end check with real tokenizers (opt-in download into a scratch cache, not in CI): o200k_base, cl100k_base, bert-base-multilingual-cased
+- [x] Fresh review: 6 should-fix (heading over budget, quadratic counting, loose tiktoken license exception, empty-steps manifest, global tiktoken patch, fake headings in code) and nits, all fixed with tests
+- [ ] Maintainer: verify the Arabic in the parallel sample; approve the Phase 4 API
 
 ## Phase 5: OCR provider
 - [ ] not started

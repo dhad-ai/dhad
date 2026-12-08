@@ -11,8 +11,10 @@ from __future__ import annotations
 __all__ = [
     "DhadError",
     "DhadWarning",
+    "FallbackTokenizerWarning",
     "InputError",
     "MissingExtraError",
+    "NormalizationMismatchWarning",
     "OrderRepairError",
     "OrderRepairWarning",
     "ProfileError",
@@ -65,3 +67,11 @@ class DhadWarning(UserWarning):
 
 class OrderRepairWarning(DhadWarning):
     """Some lines could not be repaired safely and were left unchanged."""
+
+
+class FallbackTokenizerWarning(DhadWarning):
+    """The requested tokenizer was unavailable; characters were counted instead."""
+
+
+class NormalizationMismatchWarning(DhadWarning):
+    """Queries are normalized differently from the index they are searched against."""

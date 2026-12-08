@@ -412,8 +412,8 @@ each with `--json`. Built on `argparse`, so the core stays dependency-free.
   manifests and logs don't leak directory structure. OK?
 - **Q7.** `normalize(text, profile)` with **no default profile** (section 3)?
   Alternative: default to `display`, the safest non-trivial profile.
-- **Q8.** `chunk(..., tokenizer=...)` required, and named tokenizers never
-  download unless `allow_download=True` (section 3)?
+- **Q8.** Answered in Phase 4 (ADR-0027): yes, `tokenizer` is required and named
+  tokenizers never download unless `allow_download=True`.
 - **Q9.** `display` profile: remove all bidi controls, or only stray ones
   (unpaired embeddings/isolates, controls at line edges), keeping RLM/ALM that
   affect rendering?

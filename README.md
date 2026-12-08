@@ -3,8 +3,8 @@
 Arabic-correct text for AI pipelines. One line.
 
 > **Alpha (0.0.1a1).** The released version has text normalization only; repairing
-> reversed text is in `main` for the next release. Loading PDFs, chunking and token
-> reports are planned, not built.
+> reversed text, loading PDFs, chunking and token reports are in `main` for the
+> next release. OCR is planned, not built.
 > The API of `normalize()` and `explain()` is stable; everything else may change.
 
 ## Install
@@ -72,6 +72,20 @@ are kept as they were, with a warning, instead of being guessed.
 
 See [docs/order.md](docs/order.md), including its limitations.
 
+## Chunk, count tokens, keep index and queries consistent (in the next release)
+
+```python
+chunks = dhad.chunk(doc.normalized("embedding"), tokenizer="o200k_base", max_tokens=512)
+dhad.tokens.report(text, tokenizers=["o200k_base", "hf:<model id>"], baseline=english_text)
+dhad.Manifest(profile="embedding", tokenizer="o200k_base").save("index.dhad.json")
+```
+
+Chunks are cut at headings, paragraphs, then sentences (`. ؟ ؛ ،`), never inside
+a word, and keep their page numbers. There is no default tokenizer, and nothing
+is downloaded unless you pass `allow_download=True`. A `Manifest` records how an
+index was normalized and warns when queries are normalized differently. See
+[docs/chunking.md](docs/chunking.md).
+
 ## Profiles
 
 There is no default: you always name the profile, and you should use the **same
@@ -99,7 +113,8 @@ dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
-- It does not run OCR, chunk text or count tokens yet. These are planned for 0.1.0.
+- It does not run OCR yet. This is planned for 0.1.0.
+- It does not split text by meaning (semantic chunking); chunk boundaries are structural.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
 - It does not remove HTML or other markup; use an HTML parser first.

@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dhad.chunk()`: split text or a loaded document into token-budgeted chunks at
+  headings, paragraphs, sentences, then `؛`/`،` and spaces; never inside a word;
+  chunks keep page numbers, source and heading. `Document.normalized()`. See
+  `docs/chunking.md`.
+- `dhad.tokens.counter()` and `dhad.tokens.report()`: count tokens with `"chars"`,
+  tiktoken or Hugging Face tokenizers (new `dhad[tokens]` extra), offline unless
+  `allow_download=True`; compare Arabic with an English baseline; cost only with
+  a given price.
+- `dhad.Manifest`: record the normalization steps, tokenizer and chunk budget of
+  an index in JSON; `check()` flags queries normalized differently
+  (`NormalizationMismatchWarning`); `normalize()` applies the index's settings.
 - `dhad.load()`: PDF (with the new `dhad[pdf]` extra, pypdfium2), text and
   Markdown files to logical-order pages, each with a verdict (`ok`, `repaired`,
   `needs_ocr`, `mixed`, `empty`) and explained issues. Resource limits

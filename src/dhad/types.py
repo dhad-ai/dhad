@@ -6,10 +6,11 @@ breaking code that constructs these objects.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from typing import Literal
 
-__all__ = ["Document", "Issue", "Page", "PageSource", "Severity", "Verdict"]
+__all__ = ["Chunk", "Document", "Issue", "Page", "PageSource", "Severity", "Verdict"]
 
 Verdict = Literal["ok", "repaired", "needs_ocr", "mixed", "empty"]
 Severity = Literal["info", "warning", "error"]
@@ -63,3 +64,49 @@ class Document:
         included. Use ``pages`` to see every page.
         """
         return "\n\n".join(p.text for p in self.pages if p.text and p.verdict != "needs_ocr")
+
+    def normalized(
+        self,
+        profile: str,
+        *,
+        enable: Iterable[str] = (),
+        disable: Iterable[str] = (),
+    ) -> Document:
+        """A copy with every page's text normalized; page numbers, verdicts and issues kept.
+
+        Takes the same arguments as ``dhad.normalize`` (the language is the
+        document's). Normalize before ``dhad.chunk`` to keep page numbers in chunks.
+        """
+        from dhad.normalization.api import normalize
+
+        enable, disable = tuple(enable), tuple(disable)
+        pages = tuple(
+            replace(
+                p,
+                text=normalize(
+                    p.text, profile, language=self.language, enable=enable, disable=disable
+                ),
+            )
+            for p in self.pages
+        )
+        return replace(self, pages=pages)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Chunk:
+    """A piece of text sized for an embedding model, with where it came from.
+
+    ``text`` is an exact slice of the source text (pages joined by a blank line),
+    never cut inside a word. ``token_count`` is ``tokenizer``'s count of ``text``;
+    it exceeds the budget only when a single word does. ``pages`` lists every page
+    the chunk spans (empty for plain strings); ``heading`` is the Markdown heading
+    of the section the chunk starts in, if any.
+    """
+
+    text: str
+    index: int
+    token_count: int
+    tokenizer: str
+    pages: tuple[int, ...] = ()
+    source: str = ""
+    heading: str | None = None

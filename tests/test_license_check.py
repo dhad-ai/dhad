@@ -53,3 +53,18 @@ def test_reviewed_exception_applies_to_the_reviewed_string_only(lic: ModuleType)
     assert lic.disallowed([reviewed]) == []
     assert len(lic.disallowed([changed])) == 1
     assert len(lic.disallowed([unreviewed])) == 1
+
+
+def test_approved_mpl_packages_pass_by_name_only(lic: ModuleType) -> None:
+    certifi = {"Name": "certifi", "Version": "2099.1.1", "License": lic.EXCEPTIONS["certifi"][0]}
+    other = {**certifi, "Name": "some-other-package"}
+    assert lic.disallowed([certifi]) == []
+    assert len(lic.disallowed([other])) == 1
+
+
+def test_a_full_license_text_must_match_its_reviewed_hash(lic: ModuleType) -> None:
+    reviewed, _, _ = lic.EXCEPTIONS["tiktoken"]
+    assert reviewed.startswith("sha256:")
+    same_first_line = "MIT License" + chr(10) + "plus other terms"
+    tiktoken = {"Name": "tiktoken", "Version": "0.14.0", "License": same_first_line}
+    assert len(lic.disallowed([tiktoken])) == 1

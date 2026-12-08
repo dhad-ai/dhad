@@ -16,6 +16,16 @@ status, install size).
 | Extra | Package | Version | License | Reason |
 |---|---|---|---|---|
 | `pdf` | pypdfium2 | >=5.15,<6 (5.15.2 tested) | BSD-3-Clause and Apache-2.0; bundles the PDFium binary, whose dependency licenses (read 2026-12-08) are Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL) and Unicode v3. The musllinux wheels also bundle libgcc/libstdc++ (GPL with the GCC Runtime Library Exception). pypdfium2's documentation is CC-BY-4.0. | Reading PDF text layers and glyph positions (ADR-0022). Listed as a reviewed exception in the runtime license check because its declared license is a compound string; the exception names the reviewed versions, so a new release fails the check until its bundled licenses are read again. |
+| `tokens` | tiktoken | >=0.14,<1 (0.14.0 tested) | MIT | Counting tokens with OpenAI encodings (ADR-0027). Encoding files are read from the local cache only unless the caller passes `allow_download=True`. |
+| `tokens` | tokenizers | >=0.23,<1 (0.23.3 tested) | Apache-2.0 | Counting tokens with Hugging Face tokenizers (ADR-0027). |
+| `tokens` | huggingface-hub | >=1,<3 (2.6.0 tested) | Apache-2.0 | Finding a model's `tokenizer.json` in the local cache (`local_files_only=True` unless `allow_download=True`). |
+
+Packages the `tokens` extra pulls in (2026-12-08, 25 packages with `pdf`): all MIT, BSD, Apache-2.0 or PSF, except
+certifi (MPL-2.0, through tiktoken -> requests), tqdm (MPL-2.0 AND MIT, through huggingface-hub), regex
+(Apache-2.0 AND CNRI-Python) and packaging (Apache-2.0 OR BSD-2-Clause). The maintainer approved these on
+2026-12-08; each is a named exception in the license check, so another MPL package still fails it.
+Installed size, measured by hand for the dependency review (fresh virtual environment, Windows, 2026-12-08;
+not produced by a repo script): tiktoken with its dependencies 5.7 MB, tokenizers with its dependencies 28 MB.
 
 ## Data
 

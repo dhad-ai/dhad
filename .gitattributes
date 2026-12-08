@@ -14,3 +14,4 @@
 *.woff2 binary
 *.onnx binary
 *.safetensors binary
+*.gz binary

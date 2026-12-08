@@ -1,0 +1,158 @@
+"""Page pipeline: from what the extractor returned (RawPage) to a Page with a verdict.
+
+These tests use synthetic RawPage values, so the expected text is known exactly.
+"""
+
+from __future__ import annotations
+
+import warnings
+
+import pytest
+
+from dhad.io.pipeline import Glyph, RawPage, build_pages
+from dhad.order import bidi
+from order_fixtures import logical_text, reverse_letters_text, to_visual_text
+from test_order import HARD_PARAGRAPH
+
+LOGICAL = HARD_PARAGRAPH.rstrip("\n")  # 10 lines, no Latin or numbers: no ambiguity
+MOJIBAKE = "".join(map(chr, (0xC7, 0xE1, 0xDA, 0xD1, 0xC8, 0xED, 0xC9)))  # cp1256 read as cp1252
+
+
+def page(text: str = "", **kwargs: object) -> RawPage:
+    return RawPage(number=1, stored_text=text, **kwargs)  # type: ignore[arg-type]
+
+
+def build(*pages: RawPage) -> list:  # type: ignore[type-arg]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return build_pages(list(pages), repair_order=True)
+
+
+def issue_codes(p: object) -> set[str]:
+    return {i.code for i in p.issues}  # type: ignore[attr-defined]
+
+
+def test_logical_page_is_ok_and_unchanged() -> None:
+    (p,) = build(page(LOGICAL))
+    assert p.verdict == "ok"
+    assert p.text == LOGICAL
+    assert p.source == "text-layer"
+
+
+def test_visual_page_is_repaired() -> None:
+    (p,) = build(page(to_visual_text(LOGICAL)))
+    assert p.verdict == "repaired"
+    assert p.text == LOGICAL
+    assert "order.repaired" in issue_codes(p)
+
+
+def test_letters_reversed_page_is_repaired() -> None:
+    text = logical_text(4)
+    (p,) = build(page(reverse_letters_text(text)))
+    assert p.verdict == "repaired"
+    assert p.text == text
+
+
+def test_empty_page() -> None:
+    (p,) = build(page(""))
+    assert p.verdict == "empty"
+    assert p.source == "none"
+
+
+def test_image_only_page_needs_ocr() -> None:
+    (p,) = build(page("", image_count=1))
+    assert p.verdict == "needs_ocr"
+    assert "page.no_text_layer" in issue_codes(p)
+
+
+def test_mostly_image_page_needs_ocr() -> None:
+    (p,) = build(page("12", image_count=3))
+    assert p.verdict == "needs_ocr"
+    assert "page.mostly_image" in issue_codes(p)
+
+
+def test_garbled_page_needs_ocr() -> None:
+    (p,) = build(page("\n".join([MOJIBAKE + " " + MOJIBAKE] * 10)))
+    assert p.verdict == "needs_ocr"
+    assert "text.garbled_lines" in issue_codes(p)
+
+
+def test_replacement_and_null_characters_are_garbled() -> None:
+    bad = "�ا�ل\x00\x00 ��"
+    (p,) = build(page("\n".join([bad] * 6)))
+    assert p.verdict == "needs_ocr"
+
+
+def test_some_garbled_lines_make_the_page_mixed() -> None:
+    lines = LOGICAL.split("\n") + [MOJIBAKE * 3] * 3
+    (p,) = build(page("\n".join(lines)))
+    assert p.verdict == "mixed"
+    detail = dict(next(i.detail for i in p.issues if i.code == "text.garbled_lines"))
+    assert detail["garbled_lines"] == 3
+
+
+def test_english_page_is_ok() -> None:
+    (p,) = build(page("An English page about dhad, 2026.\nSecond line."))
+    assert p.verdict == "ok"
+
+
+def test_timed_out_page() -> None:
+    (p,) = build(page("", timed_out=True))
+    assert p.verdict == "needs_ocr"
+    assert "page.timeout" in issue_codes(p)
+    assert any(i.severity == "error" for i in p.issues)
+
+
+def test_short_page_follows_the_document_kind() -> None:
+    """A page with little evidence uses the order found for the whole document."""
+    doc_pages = [page(to_visual_text(LOGICAL))]
+    short_logical = "ذهب الطالب."
+    doc_pages.append(RawPage(number=2, stored_text=to_visual_text(short_logical)))
+    first, second = build(*doc_pages)
+    assert first.text == LOGICAL
+    assert second.text == short_logical
+
+
+def test_repair_order_false_keeps_the_text_layer() -> None:
+    visual = to_visual_text(LOGICAL)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        (p,) = build_pages([page(visual)], repair_order=False)
+    assert p.text == visual
+
+
+# ------------------------------------------------------------ rebuild from positions
+def glyphs_for(lines: list[str]) -> tuple[tuple[Glyph, ...], tuple[float, ...]]:
+    """Lay out each line in display order, one glyph per character, like a renderer."""
+    glyphs: list[Glyph] = []
+    spaces: list[float] = []
+    for number, line in enumerate(lines):
+        baseline = 800.0 - 30.0 * number
+        x = 50.0
+        for ch in bidi.to_visual(line, "rtl"):
+            width = 6.0
+            if ch == " ":
+                spaces.append(baseline)
+                x += width
+                continue
+            glyphs.append(Glyph(ch, x, x + width, x + 0.5, x + width - 0.5, baseline, 12.0))
+            x += width
+    return tuple(glyphs), tuple(spaces)
+
+
+def test_jumbled_text_layer_is_rebuilt_from_positions() -> None:
+    lines = LOGICAL.split("\n")
+    glyphs, spaces = glyphs_for(lines)
+    jumbled = "\n".join(" ".join(reversed(line.split(" ")))[::2] for line in lines)
+    (p,) = build(page(jumbled, glyphs=glyphs, spaces=spaces))
+    assert p.source == "rebuilt-from-positions"
+    assert p.text == LOGICAL
+    assert "order.rebuilt_from_positions" in issue_codes(p)
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_limits_must_be_positive(value: int) -> None:
+    from dhad.io.limits import Limits
+
+    with pytest.raises(ValueError, match="positive"):
+        Limits(max_pages=value)

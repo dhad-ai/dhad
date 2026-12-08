@@ -56,6 +56,9 @@ dhad.diagnose_order(text)   # kind, confidence and the reasons
 dhad.fix_order(text)        # repaired text, or the same text if unsure
 ```
 
+Lines whose order is ambiguous (a Latin word next to a number, for example)
+are kept as they were, with a warning, instead of being guessed.
+
 See [docs/order.md](docs/order.md), including its limitations.
 
 ## Profiles

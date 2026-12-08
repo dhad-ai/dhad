@@ -44,8 +44,8 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] `diagnose_order` / `fix_order` with confidence, reasons, `kind=` override
 - [x] Round-trip property tests for all three kinds; contract: correct repair or unchanged on weak evidence
 - [x] Calibration script + docs/order.md with measured numbers and limitations
-- [ ] Fresh review
-- [ ] Maintainer: review docs/order.md examples by eye; approve new public API (fix_order, diagnose_order, OrderDiagnosis)
+- [x] Fresh review: 3 blockers + 4 should-fix + nits fixed (ADR-0021); 0 wrong lines on 12,800 generated visual lines
+- [ ] Maintainer: review docs/order.md examples by eye; approve new public API (fix_order with on_ambiguous, diagnose_order, OrderDiagnosis, OrderRepairWarning)
 
 ## Phase 3: load and per-page verdict
 - [ ] not started

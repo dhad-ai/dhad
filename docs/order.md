@@ -16,10 +16,13 @@ d.reasons      # every count that went into the decision
 fixed = dhad.fix_order(text)                        # repairs only if confidence >= 0.8
 fixed = dhad.fix_order(text, min_confidence=0.6)    # accept weaker evidence
 fixed = dhad.fix_order(text, kind="reversed_line")  # skip detection: you know what happened
+fixed = dhad.fix_order(text, on_ambiguous="guess")  # also repair ambiguous lines (may be wrong)
 ```
 
 `fix_order` **never repairs on weak evidence**: below `min_confidence` it
-returns the text unchanged. Lines without Arabic letters are never changed.
+returns the text unchanged. Each line is either repaired or left exactly as it
+was; an `OrderRepairWarning` reports lines left unchanged because their order
+is ambiguous or could not be verified. Lines without Arabic letters are never changed.
 
 ## The three kinds of reversal
 
@@ -55,7 +58,8 @@ as `مثلا` and `قليلا` that end in `لا`), it is ignored and punctuatio
   Bidirectional Algorithm (UAX #9) backwards, one line at a time, treating
   each line as a right-to-left paragraph. Because the algorithm is not always
   invertible, two candidate repairs are built and combined stretch by stretch
-  until the result renders back to exactly the input line. The implementation
+  until the result renders back to exactly the input line; lines with more
+  than one possible reading are left unchanged (see Limitations). The implementation
   is checked against all 91,605 cases of the official Unicode conformance file
   (BidiCharacterTest.txt, Unicode 18.0) that contain no explicit embedding
   characters.
@@ -66,32 +70,60 @@ as `مثلا` and `قليلا` that end in `لا`), it is ignored and punctuatio
 ## Measured on generated text
 
 Produced by `python scripts/order_calibration.py` (dhad 0.0.1a1 plus the
-unreleased order module, Python 3.12.10, 2026-12-08): 400 generated texts per
-case, 16 lines each, built by `tests/order_fixtures.py` from vocabulary written
-for dhad.
+unreleased order module, Python 3.12.10, 2026-12-08), 400 generated texts per
+case. `tests/order_fixtures.py` builds them from vocabulary written for dhad.
+The **clean** generator mixes Arabic with Latin words and numbers but never puts
+a number directly before a Latin word; the **hard** generator also inserts
+bracketed Latin, currency, signs, ranges, units, e-mail addresses, URLs and
+Arabic-Indic digits anywhere.
 
-| Case | Kind detected correctly | Repaired exactly | Left unchanged | Wrong output |
-|---|---|---|---|---|
-| logical (unchanged) | 400 | 400 | 0 | 0 |
-| visual order (reversed_line) | 400 | 400 | 0 | 0 |
-| word order reversed (reversed_words) | 400 | 387 | 13 | 0 |
-| letters reversed (reversed_letters) | 400 | 400 | 0 | 0 |
+Whole texts, with the default settings:
 
-These are **generated** texts, not real documents. Results on real PDFs will
-be measured in the benchmark (Phase 7), against ground truth verified by the
+| Case | Kind detected correctly | Fully repaired | Partly repaired (ambiguous lines kept) | Left unchanged | Texts with a wrong line |
+|---|---|---|---|---|---|
+| logical, 16 lines (must stay unchanged) | 400 | 400 | 0 | 0 | 0 |
+| visual order, 16 lines | 400 | 21 | 379 | 0 | 0 |
+| word order reversed, 16 lines | 400 | 170 | 0 | 230 | 0 |
+| word order reversed, 30 lines | 400 | 399 | 0 | 1 | 0 |
+| letters reversed, 16 lines | 400 | 400 | 0 | 0 | 0 |
+
+"Partly repaired" means every line is either repaired or, if it is ambiguous,
+left as it was. Word order needs more text: with 16 lines most texts are left
+unchanged; with 30 lines almost all are repaired.
+
+Visual-order lines, repaired one by one:
+
+| Generator | Lines | Repaired correctly | Left unchanged: ambiguous | Left unchanged: unverified | Wrong | `guess` right on ambiguous lines |
+|---|---|---|---|---|---|---|
+| clean | 6400 | 5399 | 1001 | 0 | 0 | 1001 of 1001 |
+| hard | 6400 | 3801 | 2599 | 0 | 0 | 1892 of 2599 |
+
+
+
+These are **generated** texts, not real documents. Results on real PDFs will be
+measured in the benchmark (Phase 7), against ground truth verified by the
 maintainer.
 
 ## Limitations
 
-* **Number followed by a Latin word.** `3.5 RAG` and `RAG 3.5` look identical
-  in visual order, so the original cannot be recovered. dhad chooses the more
-  common reading, Latin then number (`ISO 27001`, `Python 3.12`).
+* **A Latin word or a number next to another one** (`AI 2026`, `3.5 RAG`,
+  `(RAG) PDF`, `OCR +966`) can come from more than one logical order: they all
+  look the same in visual order. By default such a line is **left unchanged**
+  and an `OrderRepairWarning` reports how many lines were kept. Known units
+  are the exception: `20 MB`, `5 kg`, `3 GHz` are read number first. With
+  `fix_order(text, on_ambiguous="guess")` the "Latin, then number" reading is
+  used instead; in the measurements above it was right on every ambiguous line
+  of the clean set and on 1,892 of 2,599 of the hard set.
+* **Lines that cannot be verified** (the repair does not render back to the
+  input) are left unchanged and counted in the same warning.
 * **Lam-alef ligatures already expanded by another tool.** If the extractor
   kept the ligature `ﻼ` as one character, repair is correct. If it already
   replaced it with the two letters lam and alef (in logical order inside
   otherwise visual text), the repaired word has them swapped (`سالم` instead
   of `سلام`). Run `fix_order` on raw extractor output, before any other
   normalization.
+* **Lines without Arabic letters are never changed**, even a visual-order line
+  holding only Arabic-Indic digits such as `٤-٣`.
 * **Left-to-right paragraphs.** Each line is treated as a right-to-left
   paragraph. An English paragraph that quotes a few Arabic words is not
   handled correctly.
@@ -100,9 +132,13 @@ maintainer.
   first, for example with `dhad.normalize(text, "quran-safe")`.
 * **`reversed_letters` assumes punctuation stayed in place.** A tool that
   reversed whole tokens, punctuation included, looks like visual order.
-* **`reversed_words` needs sentence punctuation**, because word order is
-  judged from where it sits. Text without it is left alone unless you pass
+* **`reversed_words` needs sentence punctuation and about 30 lines**, because
+  word order is judged from where full stops and question marks sit at line
+  starts and ends. Colons do not count (labels and Q&A such as `س: ...` start
+  lines with them). Shorter text is left alone unless you pass
   `kind="reversed_words"`.
+* **Very long lines.** The search for a verified repair is capped at 64 trial
+  renderings per line; a long line that needs more is left unchanged.
 * Diacritics drawn as separate glyphs can come out of a PDF in an order that
   no string-based repair can fix; rebuilding lines from glyph positions is
   planned for `dhad.load()` (Phase 3).

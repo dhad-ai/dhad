@@ -11,7 +11,9 @@ All notable changes to this project are documented here. The format follows
 - `dhad.fix_order()` and `dhad.diagnose_order()`: detect and repair Arabic
   that other tools emitted in visual order, with reversed words or with
   reversed letters. Rule-based, explained in `OrderDiagnosis.reasons`, and
-  never applied below `min_confidence` (default 0.8). See `docs/order.md`.
+  never applied below `min_confidence` (default 0.8). Lines whose order is
+  ambiguous are left unchanged and reported with `OrderRepairWarning`, unless
+  `on_ambiguous="guess"`. See `docs/order.md`.
 - An implementation of the Unicode Bidirectional Algorithm for text without
   explicit formatting characters, checked against the official conformance
   tests.

@@ -2,8 +2,9 @@
 
 Arabic-correct text for AI pipelines. One line.
 
-> **Alpha (0.0.1a1).** Only text normalization is available so far. Loading PDFs,
-> repairing reversed text, chunking and token reports are planned, not built.
+> **Alpha (0.0.1a1).** The released version has text normalization only; repairing
+> reversed text is in `main` for the next release. Loading PDFs, chunking and token
+> reports are planned, not built.
 > The API of `normalize()` and `explain()` is stable; everything else may change.
 
 ## Install
@@ -44,6 +45,19 @@ strip_harakat 3
 unify_alef 1
 ```
 
+## Repair reversed Arabic (in the next release)
+
+Text extracted from PDFs by many tools comes out reversed. `fix_order` detects
+how it was reversed and repairs it, and leaves text alone when the evidence is
+weak:
+
+```python
+dhad.diagnose_order(text)   # kind, confidence and the reasons
+dhad.fix_order(text)        # repaired text, or the same text if unsure
+```
+
+See [docs/order.md](docs/order.md), including its limitations.
+
 ## Profiles
 
 There is no default: you always name the profile, and you should use the **same
@@ -71,8 +85,8 @@ dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
-- It does not load PDFs or images, repair reversed (visual-order) Arabic, chunk
-  text or count tokens. These are planned for 0.1.0.
+- It does not load PDFs or images, chunk text or count tokens yet. These are planned
+  for 0.1.0.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
 - It does not remove HTML or other markup; use an HTML parser first.

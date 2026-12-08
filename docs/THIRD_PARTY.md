@@ -18,6 +18,8 @@ maintenance status, install size).
 | Data | Version | License | Use |
 |---|---|---|---|
 | Unicode Character Database (`UnicodeData.txt`) | 18.0.0 (sha256 `0736451d...08950`) | Unicode License v3 (`LICENSES/Unicode-3.0.txt`) | Source of the generated tables in `src/dhad/_unicode/tables.py` (presentation-form mapping). The UCD file itself is not committed; `scripts/gen_unicode_tables.py` reads a local copy. |
+| Unicode Character Database (`DerivedBidiClass.txt`, `BidiBrackets.txt`, `BidiMirroring.txt`) | 18.0.0 | Unicode License v3 | Source of `src/dhad/_unicode/bidi_tables.py` (bidi class, paired brackets, mirroring). Hashes in the generated file. |
+| Unicode `BidiCharacterTest.txt`, subset (test data only) | 18.0.0 | Unicode License v3 | `tests/data/BidiCharacterTest-implicit-18.0.0.txt.gz`: the 91,605 test lines without explicit formatting characters; conformance test for `dhad.order.bidi`. Not shipped in the wheel. |
 
 ## Models, datasets, fonts
 

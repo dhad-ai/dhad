@@ -41,7 +41,7 @@ src/dhad/
     steps.py         one small pure function per step (str -> str)
     profiles.py      Step + Profile registry, keyed by (language, name)
     api.py           normalize(), explain()
-  order/
+  order/              (bidi.py: own UAX #9, ADR-0019)
     detect.py        rule-based signals -> OrderDiagnosis(confidence, reasons)
     repair.py        reversal strategies (line / word / letter), LTR-run protection,
                      bracket mirroring
@@ -402,8 +402,7 @@ each with `--json`. Built on `argparse`, so the core stays dependency-free.
 
 - **Q1.** `search` profile: keep `strip_harakat` and `unify_alef` on (lossy but
   the point of the profile), as proposed in section 6?
-- **Q2.** `fix_order` default `min_confidence=0.9`: the right starting point, to
-  be calibrated on the Phase 2 generated set?
+- **Q2.** Answered in Phase 2: default `min_confidence=0.8`, calibrated on generated text (ADR-0020); recalibrate on real documents in Phase 7.
 - **Q3.** Pin our own Unicode tables generated from a fixed UCD release
   (section 2), or accept small behavior differences across Python versions by
   using `unicodedata` directly? Proposal: pin.

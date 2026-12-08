@@ -37,7 +37,15 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] 0.0.1a1 published 2026-12-08: TestPyPI -> smoke test on 3 OS -> PyPI (approved by maintainer); verified with a clean install from PyPI; GitHub pre-release created
 
 ## Phase 2: order repair
-- [ ] not started
+
+- [x] Plan: own UAX #9 (conformance-tested), rule-based detection, three repairs
+- [x] Bidi tables generated from UCD 18.0.0 (class ranges, brackets, mirroring); byte-reproducible
+- [x] `dhad.order.bidi`: 91,605/91,605 conformance cases pass (implicit subset); mutation-checked
+- [x] `diagnose_order` / `fix_order` with confidence, reasons, `kind=` override
+- [x] Round-trip property tests for all three kinds; contract: correct repair or unchanged on weak evidence
+- [x] Calibration script + docs/order.md with measured numbers and limitations
+- [ ] Fresh review
+- [ ] Maintainer: review docs/order.md examples by eye; approve new public API (fix_order, diagnose_order, OrderDiagnosis)
 
 ## Phase 3: load and per-page verdict
 - [ ] not started

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `dhad.fix_order()` and `dhad.diagnose_order()`: detect and repair Arabic
+  that other tools emitted in visual order, with reversed words or with
+  reversed letters. Rule-based, explained in `OrderDiagnosis.reasons`, and
+  never applied below `min_confidence` (default 0.8). See `docs/order.md`.
+- An implementation of the Unicode Bidirectional Algorithm for text without
+  explicit formatting characters, checked against the official conformance
+  tests.
+
 ## [0.0.1a1] - 2026-12-08
 
 First alpha, to make dhad installable with working code. Only normalization is

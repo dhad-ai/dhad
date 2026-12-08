@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dhad.load()`: PDF (with the new `dhad[pdf]` extra, pypdfium2), text and
+  Markdown files to logical-order pages, each with a verdict (`ok`, `repaired`,
+  `needs_ocr`, `mixed`, `empty`) and explained issues. Resource limits
+  (`dhad.Limits`) and per-page timeouts in an isolated worker process. See
+  `docs/load.md`.
 - `dhad.fix_order()` and `dhad.diagnose_order()`: detect and repair Arabic
   that other tools emitted in visual order, with reversed words or with
   reversed letters. Rule-based, explained in `OrderDiagnosis.reasons`, and

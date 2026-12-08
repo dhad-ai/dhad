@@ -45,6 +45,17 @@ strip_harakat 3
 unify_alef 1
 ```
 
+## Load PDFs (in the next release)
+
+```python
+doc = dhad.load("report.pdf")   # pip install "dhad[pdf]"
+for page in doc.pages:
+    print(page.number, page.verdict)   # ok, repaired, needs_ocr, mixed or empty
+```
+
+Each page says whether its text can be trusted, and why. See
+[docs/load.md](docs/load.md), including what it does not do yet.
+
 ## Repair reversed Arabic (in the next release)
 
 Text extracted from PDFs by many tools comes out reversed. `fix_order` detects
@@ -88,8 +99,7 @@ dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
-- It does not load PDFs or images, chunk text or count tokens yet. These are planned
-  for 0.1.0.
+- It does not run OCR, chunk text or count tokens yet. These are planned for 0.1.0.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
 - It does not remove HTML or other markup; use an HTML parser first.

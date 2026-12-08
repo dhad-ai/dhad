@@ -10,8 +10,12 @@ None. The core is pure Python with zero third-party runtime dependencies.
 
 ## Runtime: optional extras
 
-None yet. Each one is added only after the maintainer approves it (license,
-maintenance status, install size).
+Each one is added only after the maintainer approves it (license, maintenance
+status, install size).
+
+| Extra | Package | Version | License | Reason |
+|---|---|---|---|---|
+| `pdf` | pypdfium2 | >=5.15,<6 (5.15.2 tested) | BSD-3-Clause and Apache-2.0; bundles the PDFium binary, whose dependency licenses (read 2026-12-08) are Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL) and Unicode v3. The musllinux wheels also bundle libgcc/libstdc++ (GPL with the GCC Runtime Library Exception). pypdfium2's documentation is CC-BY-4.0. | Reading PDF text layers and glyph positions (ADR-0022). Listed as a reviewed exception in the runtime license check because its declared license is a compound string. |
 
 ## Data
 
@@ -23,7 +27,9 @@ maintenance status, install size).
 
 ## Models, datasets, fonts
 
-None yet. Test fonts must be OFL-licensed.
+| Item | Version | License | Use |
+|---|---|---|---|
+| Noto Naskh Arabic (variable), `tests/data/fonts/` | from google/fonts, 2026-12-08 (sha256 `67b5a525...b72f`) | SIL Open Font License 1.1 (`tests/data/fonts/OFL-NotoNaskhArabic.txt`) | Test fixtures only; not shipped in the wheel. |
 
 ## Dev-only (not distributed)
 

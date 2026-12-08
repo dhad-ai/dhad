@@ -61,7 +61,8 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] `fix_lam_alef_order` step, approved by the maintainer (ADR-0024); 152 repairs on 20 pages of a Word PDF
 - [ ] Word PDFs: missing spaces between words in the text layer (glyph gaps can restore them); lam-meem ligature stored meem-first (not fixable by rule)
 - [ ] Quartz: punctuation and numbers reversed inside tokens (reversed_letters repair and confidence)
-- [ ] load(), Limits, worker-process timeout, verdicts, fixtures, docs
+- [x] load(), Limits, worker-process timeout, verdicts, pipeline tests on synthetic pages, integration tests, docs/load.md (ADR-0025)
+- [ ] Fresh review
 
 ## Phase 4: chunk and tokens
 - [ ] not started

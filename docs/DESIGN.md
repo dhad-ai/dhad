@@ -406,10 +406,8 @@ each with `--json`. Built on `argparse`, so the core stays dependency-free.
 - **Q3.** Pin our own Unicode tables generated from a fixed UCD release
   (section 2), or accept small behavior differences across Python versions by
   using `unicodedata` directly? Proposal: pin.
-- **Q4.** `Limits` defaults: 100 MiB, 2000 pages, 30 s per page?
-- **Q5.** `mixed` verdict: a useful category for v0.1, or drop it until we have
-  image-region detection? Proposal: keep the name in the type, but only emit it
-  when some lines on a page pass the plausibility check and others fail.
+- **Q4.** Answered in Phase 3 (ADR-0025): 100 MiB, 2000 pages, 30 s per page, configurable.
+- **Q5.** Answered in Phase 3 (ADR-0025): `mixed` = some, but fewer than half, of the lines garbled.
 - **Q6.** `Document.source` stores only the file name, not the full path, so
   manifests and logs don't leak directory structure. OK?
 - **Q7.** `normalize(text, profile)` with **no default profile** (section 3)?

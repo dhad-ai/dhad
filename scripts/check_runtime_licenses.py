@@ -50,7 +50,14 @@ ALLOWED: frozenset[str] = frozenset(
 )
 
 # Reviewed per-package exceptions: {"package-name": "reason and ADR reference"}.
-EXCEPTIONS: dict[str, str] = {}
+EXCEPTIONS: dict[str, str] = {
+    # Declared as "BSD-3-Clause, Apache-2.0, dependency licenses". The bundled PDFium
+    # binary's licenses (dist-info/licenses/BUILD_LICENSES) were read on 2026-12-08:
+    # Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL), Unicode v3; GPL only
+    # in libgcc/libstdc++ of the musllinux wheels, with the GCC Runtime Library
+    # Exception. CC-BY-4.0 covers pypdfium2's documentation only. ADR-0022, ADR-0025.
+    "pypdfium2": "reviewed 2026-12-08: permissive, see docs/THIRD_PARTY.md",
+}
 
 PIP_LICENSES = "pip-licenses==6.0.1"
 

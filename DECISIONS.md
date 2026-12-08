@@ -148,3 +148,15 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **No evidence → unknown:** letters reversed with no punctuation returns kind "unknown" (was "reversed_line" with confidence 0).
 - **Line endings** are preserved exactly (LF, CRLF, form feed), using `str.splitlines(keepends=True)` in both detection and repair.
 - **Long lines:** at most 64 trial renderings per line; then the line is left unchanged. Lines already known to be ambiguous are not searched at all. Rule N0 in bidi.py now uses prefix counts (was quadratic in the number of bracket pairs): a 16,800-character line renders in 0.06 s.
+
+## ADR-0022: pypdfium2 for the `pdf` extra (2026-12-08, maintainer approved)
+
+- **Decision:** `dhad[pdf]` will depend on pypdfium2 (5.15.2 at the time; BSD-3-Clause and Apache-2.0; no Python dependencies; largest wheel 5.4 MB; last release 2026-11-09). The core stays dependency-free.
+- **Alternatives:** pdfplumber (MIT, but needs pdfminer.six, Pillow and pypdfium2 itself); pdfminer.six alone (MIT, slower); PyMuPDF (AGPL, excluded by the hard rules).
+- **Reason:** per-character boxes for rebuilding lines from glyph positions (DESIGN section 7), permissive license, smallest footprint.
+
+## ADR-0023: qalam as a benchmark baseline (2026-12-08, maintainer approved)
+
+- **Decision:** include qalam (Misraj AI) as a baseline in the Phase 7 benchmark, run as a separate program; no code copied, imported into dhad, or redistributed. Its repository is GPL-3.0 while its PyPI page says MIT; the benchmark records the exact version and license as published.
+- **Reason:** a fair comparison must include the closest existing tool. This deviates from the brief's "permissive licenses only" rule for baselines, with the maintainer's explicit approval.
+- **Related work** (qalam, versed, arabic-repair, mini-rag, KITAB-Bench) is credited in docs/RELATED_WORK.md.

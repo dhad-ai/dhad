@@ -45,7 +45,9 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Round-trip property tests for all three kinds; contract: correct repair or unchanged on weak evidence
 - [x] Calibration script + docs/order.md with measured numbers and limitations
 - [x] Fresh review: 3 blockers + 4 should-fix + nits fixed (ADR-0021); 0 wrong lines on 12,800 generated visual lines
-- [ ] Maintainer: review docs/order.md examples by eye; approve new public API (fix_order with on_ambiguous, diagnose_order, OrderDiagnosis, OrderRepairWarning)
+- [x] Maintainer approved the public API (fix_order with on_ambiguous, diagnose_order, OrderDiagnosis, OrderRepairWarning), 2026-12-08
+- [ ] Maintainer: review docs/order.md examples by eye
+- [x] Related-work research (docs/RELATED_WORK.md); pypdfium2 approved for Phase 3 (ADR-0022); qalam approved as benchmark baseline (ADR-0023)
 
 ## Phase 3: load and per-page verdict
 - [ ] not started

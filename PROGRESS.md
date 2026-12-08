@@ -59,10 +59,13 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Finding: Word, Illustrator and web-print PDFs store correct logical order (diagnose_order: logical, 0.96-0.98); position-based rebuild made them worse. macOS Quartz stores letters reversed inside words with word order kept (diagnosed reversed_letters, but only 0.41: Quartz also reverses punctuation and numbers inside tokens). Chrome stores a jumbled order.
 - [x] Strategy (replaces geometry-first): stored text -> diagnose_order -> keep if logical, fix_order if reversed with confidence, rebuild from glyph positions only when the stored order is jumbled
 - [x] `fix_lam_alef_order` step, approved by the maintainer (ADR-0024); 152 repairs on 20 pages of a Word PDF
-- [ ] Word PDFs: missing spaces between words in the text layer (glyph gaps can restore them); lam-meem ligature stored meem-first (not fixable by rule)
-- [ ] Quartz: punctuation and numbers reversed inside tokens (reversed_letters repair and confidence)
+- [x] Word PDFs: missing word spaces restored from glyph gaps, with a per-page learned threshold; pages where gaps are unreliable are left alone (ADR-0026, `scripts/space_report.py`: 416 spaces on pages 4-20 of the Word PDF, 0 on the five other documents). Toggle: `load(restore_spaces=False)`
+- [ ] Word PDFs: lam-meem ligature stored meem-first (not fixable by rule); glued words the gaps cannot show (recall is partial)
+- [ ] Quartz: punctuation and numbers reversed inside tokens (reversed_letters repair and confidence). Postponed by the maintainer; position rebuild is labelled experimental and will be reported separately in the benchmark
 - [x] load(), Limits, worker-process timeout, verdicts, pipeline tests on synthetic pages, integration tests, docs/load.md (ADR-0025)
-- [ ] Fresh review
+- [x] Fresh review: 3 blockers (working-directory code ran in the worker; unbounded memory per page; pages called repaired without change) and should-fixes fixed, with tests that fail without the fixes
+- [x] Second review of the fixes: marks moved the gap in space restoration; no separate toggle; total time not bounded (now `max_total_s`, `page.skipped`); license exception keyed on the reviewed version; all fixed
+- [ ] Maintainer sign-off: pypdfium2's bundled licenses on musllinux (libgcc/libstdc++ under the GCC Runtime Library Exception) and FreeType (FTL)
 
 ## Phase 4: chunk and tokens
 - [ ] not started

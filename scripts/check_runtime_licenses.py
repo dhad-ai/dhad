@@ -49,14 +49,22 @@ ALLOWED: frozenset[str] = frozenset(
     }
 )
 
-# Reviewed per-package exceptions: {"package-name": "reason and ADR reference"}.
-EXCEPTIONS: dict[str, str] = {
+# Reviewed per-package exceptions:
+# {"package-name": (declared license, reviewed versions, reason)}.
+# An exception applies only to the reviewed versions, and only while they declare
+# exactly the reviewed string: a new release (which may bundle other licenses
+# under the same string) fails the check until it is reviewed and added.
+EXCEPTIONS: dict[str, tuple[str, frozenset[str], str]] = {
     # Declared as "BSD-3-Clause, Apache-2.0, dependency licenses". The bundled PDFium
     # binary's licenses (dist-info/licenses/BUILD_LICENSES) were read on 2026-12-08:
     # Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL), Unicode v3; GPL only
     # in libgcc/libstdc++ of the musllinux wheels, with the GCC Runtime Library
     # Exception. CC-BY-4.0 covers pypdfium2's documentation only. ADR-0022, ADR-0025.
-    "pypdfium2": "reviewed 2026-12-08: permissive, see docs/THIRD_PARTY.md",
+    "pypdfium2": (
+        "BSD-3-Clause, Apache-2.0, dependency licenses",
+        frozenset({"5.15.2"}),
+        "reviewed 2026-12-08: permissive, see docs/THIRD_PARTY.md",
+    ),
 }
 
 PIP_LICENSES = "pip-licenses==6.0.1"
@@ -75,7 +83,8 @@ def disallowed(packages: list[dict[str, str]]) -> list[str]:
     problems = []
     for pkg in packages:
         name, version, declared = pkg["Name"], pkg["Version"], pkg["License"]
-        if name.lower() in EXCEPTIONS:
+        exception = EXCEPTIONS.get(name.lower())
+        if exception is not None and declared == exception[0] and version in exception[1]:
             continue
         parts = [p.strip() for p in declared.split(";") if p.strip()]
         bad = [p for p in parts if p not in ALLOWED] or ([] if parts else ["<none declared>"])

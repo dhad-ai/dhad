@@ -9,7 +9,8 @@ import warnings
 
 import pytest
 
-from dhad.io.pipeline import Glyph, RawPage, build_pages
+from dhad.io.geometry import Glyph
+from dhad.io.pipeline import RawPage, build_pages
 from dhad.order import bidi
 from order_fixtures import logical_text, reverse_letters_text, to_visual_text
 from test_order import HARD_PARAGRAPH
@@ -156,3 +157,78 @@ def test_limits_must_be_positive(value: int) -> None:
 
     with pytest.raises(ValueError, match="positive"):
         Limits(max_pages=value)
+
+
+# ------------------------------------------------------------ restored word spaces (ADR-0026)
+def glued(text: str) -> str:
+    """The text with its first word space lost, as Word PDFs often store it."""
+    return text.replace(" ", "", 1)
+
+
+def test_restored_spaces_are_used_on_logical_pages() -> None:
+    raw = page(glued(LOGICAL), spaced_text=LOGICAL, inserted_spaces=1, space_threshold=0.2)
+    (p,) = build(raw)
+    assert p.text == LOGICAL
+    assert p.verdict == "repaired"
+    (issue,) = [i for i in p.issues if i.code == "text.spaces_inserted"]
+    assert issue.details == {"inserted": 1, "gap_threshold": 0.2}
+
+
+def test_no_inserted_spaces_means_no_issue() -> None:
+    (p,) = build(page(LOGICAL, spaced_text=LOGICAL, inserted_spaces=0))
+    assert p.verdict == "ok"
+    assert "text.spaces_inserted" not in issue_codes(p)
+
+
+def test_restored_spaces_are_ignored_on_reversed_pages() -> None:
+    visual = to_visual_text(LOGICAL)
+    raw = page(visual, spaced_text=visual + " x", inserted_spaces=1)
+    (p,) = build(raw)
+    assert p.text == LOGICAL
+    assert "text.spaces_inserted" not in issue_codes(p)
+
+
+def test_restored_spaces_on_a_non_arabic_page() -> None:
+    (p,) = build(page("Twowords", spaced_text="Two words", inserted_spaces=1))
+    assert p.text == "Two words"
+    assert p.verdict == "repaired"
+
+
+def test_restoring_spaces_can_be_turned_off_on_its_own() -> None:
+    raw = page(glued(LOGICAL), spaced_text=LOGICAL, inserted_spaces=1)
+    (p,) = build_pages([raw], restore_spaces=False)
+    assert p.text == glued(LOGICAL)
+    assert p.verdict == "ok"
+
+
+def test_spaces_are_restored_without_order_repair() -> None:
+    raw = page(glued(LOGICAL), spaced_text=LOGICAL, inserted_spaces=1)
+    (p,) = build_pages([raw], repair_order=False)
+    assert p.text == LOGICAL
+
+
+def test_without_order_repair_reversed_pages_are_kept_as_extracted() -> None:
+    visual = to_visual_text(LOGICAL)
+    (p,) = build_pages([page(visual)], repair_order=False)
+    assert p.text == visual
+
+
+def test_both_steps_off_keeps_the_text_layer() -> None:
+    raw = page(glued(LOGICAL), spaced_text=LOGICAL, inserted_spaces=1)
+    (p,) = build_pages([raw], repair_order=False, restore_spaces=False)
+    assert p.text == glued(LOGICAL)
+
+
+def test_a_page_whose_repair_changes_nothing_is_not_repaired(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reviewer finding: "repaired" must mean the text changed."""
+    import dhad.io.pipeline
+
+    monkeypatch.setattr(dhad.io.pipeline, "_repair", lambda text, kind: (text, 2))
+    visual = to_visual_text(LOGICAL)
+    (p,) = build(page(visual))
+    assert p.text == visual
+    assert p.verdict == "ok"
+    assert "order.repaired" not in issue_codes(p)
+    assert "order.lines_kept" in issue_codes(p)

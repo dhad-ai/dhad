@@ -1,49 +1,63 @@
 """From what an extractor returned for each page (RawPage) to Pages with verdicts.
 
-Pure functions: no file access, so every decision can be tested exactly.
+Pure functions apart from the optional ``glyph_source`` callback, so every
+decision can be tested exactly.
 
-Order strategy (docs/load.md): PDF producers differ. Word, Illustrator and
-browser output usually reach us in logical order; macOS Quartz output has
-letters reversed inside words; Chrome output is jumbled. So for every page:
+Order strategy (docs/load.md, ADR-0025): for every page
 
 1. take the text layer as extracted;
 2. ``diagnose_order`` it (page first; if the page has too little evidence, the
    whole document);
-3. keep it if logical, ``fix_order`` it if reversed;
-4. only if neither is confident and glyph positions are available, rebuild the
-   lines from the positions of the glyphs.
+3. keep it if logical (restoring spaces the text layer lost, ADR-0026), or
+   ``fix_order`` it if reversed;
+4. only if neither is confident, rebuild the lines from the positions of the
+   glyphs (experimental).
 """
 
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from dhad.errors import OrderRepairWarning
 from dhad.io.geometry import Glyph, rebuild_lines
 from dhad.io.verdict import judge
 from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
 from dhad.order.detect import OrderDiagnosis, diagnose, is_arabic_letter
-from dhad.types import Issue, Page
+from dhad.types import Issue, Page, PageSource, Verdict
 
-__all__ = ["Glyph", "RawPage", "build_pages"]
+__all__ = ["GlyphSource", "RawPage", "build_pages"]
 
 _REPAIRABLE = ("reversed_line", "reversed_words", "reversed_letters")
+# Issues that mean dhad changed the text layer: the verdict becomes "repaired".
+_CHANGED = frozenset({"order.repaired", "order.rebuilt_from_positions", "text.spaces_inserted"})
+
+#: Fetches glyph positions for a page number: ``(glyphs, space baselines)`` or None.
+GlyphSource = Callable[[int], tuple[tuple[Glyph, ...], tuple[float, ...]] | None]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RawPage:
     """What the extractor returned for one page."""
 
     number: int
     stored_text: str  # the text layer as extracted, lines separated by "\n"
-    glyphs: tuple[Glyph, ...] = ()  # positions, for rebuilding a jumbled text layer
-    spaces: tuple[float, ...] = ()  # baselines of the space characters
+    spaced_text: str = ""  # the same with missing word spaces restored ("" = none)
+    inserted_spaces: int = 0
+    space_threshold: float = 0.0
+    glyphs: tuple[Glyph, ...] = ()  # positions, if already known
+    spaces: tuple[float, ...] = ()
     image_count: int = 0
-    map_errors: int = 0  # characters the extractor flagged as badly mapped
+    map_errors: int = 0
+    too_large: int = 0  # number of characters, if the page was too large to read
     timed_out: bool = False
     error: str = ""
-    issues: tuple[Issue, ...] = field(default=())
+    skipped: str = ""  # why the page was not read (a document limit was reached)
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.timed_out or self.error or self.too_large or self.skipped)
 
 
 def _confident(d: OrderDiagnosis) -> bool:
@@ -59,87 +73,159 @@ def _repair(text: str, kind: str) -> tuple[str, int]:
     return fixed, kept
 
 
-def _order_page(raw: RawPage, doc: OrderDiagnosis | None) -> tuple[str, str, list[Issue]]:
-    """Text in logical order, its source, and the issues about order."""
+def _spaces_issue(raw: RawPage) -> Issue:
+    return Issue(
+        code="text.spaces_inserted",
+        message="word spaces missing from the text layer were restored from glyph positions",
+        severity="info",
+        detail=(("inserted", raw.inserted_spaces), ("gap_threshold", raw.space_threshold)),
+    )
+
+
+def _order_page(
+    raw: RawPage,
+    doc: OrderDiagnosis | None,
+    glyph_source: GlyphSource | None,
+    *,
+    repair_order: bool,
+    restore_spaces: bool,
+) -> tuple[str, PageSource, list[Issue]]:
+    """Text in logical order, its source, and the issues about how it was obtained."""
     text = raw.stored_text
+    has_spaces = restore_spaces and bool(raw.inserted_spaces and raw.spaced_text)
     if not any(is_arabic_letter(c) for c in text):
+        if has_spaces:
+            return raw.spaced_text, "text-layer", [_spaces_issue(raw)]
         return text, "text-layer", []
     page_d = diagnose(text)
     chosen = page_d if _confident(page_d) else doc if doc and _confident(doc) else None
     if chosen is not None and chosen.kind == "logical":
+        if has_spaces:
+            return raw.spaced_text, "text-layer", [_spaces_issue(raw)]
+        return text, "text-layer", []
+    if not repair_order:
         return text, "text-layer", []
     if chosen is not None and chosen.kind in _REPAIRABLE:
         fixed, kept = _repair(text, chosen.kind)
-        issues = [
-            Issue(
-                "order.repaired",
-                f"text layer was in {chosen.kind.replace('_', ' ')} order and was repaired",
-                "info",
-                (("kind", chosen.kind), ("confidence", chosen.confidence)),
+        issues = []
+        if fixed != text:
+            issues.append(
+                Issue(
+                    code="order.repaired",
+                    message=f"text layer was in {chosen.kind.replace('_', ' ')} order and was "
+                    "repaired",
+                    severity="info",
+                    detail=(("kind", chosen.kind), ("confidence", chosen.confidence)),
+                )
             )
-        ]
         if kept:
             issues.append(
                 Issue(
-                    "order.lines_kept",
-                    "some lines could not be repaired with certainty and were kept as extracted",
-                    "warning",
+                    code="order.lines_kept",
+                    message="some lines could not be repaired with certainty and were kept as "
+                    "extracted",
+                    severity="warning",
                 )
             )
         return fixed, "text-layer", issues
-    if raw.glyphs:
-        lines, ambiguous = rebuild_lines(raw.glyphs, raw.spaces)
+    positions = (raw.glyphs, raw.spaces) if raw.glyphs else None
+    if positions is None and glyph_source is not None:
+        positions = glyph_source(raw.number)
+    if positions and positions[0]:
+        lines, ambiguous = rebuild_lines(*positions)
         issues = [
             Issue(
-                "order.rebuilt_from_positions",
-                "the text layer's order could not be trusted; lines were rebuilt from glyph "
-                "positions (word spacing may differ from the original)",
-                "warning",
-                (("page_order_confidence", page_d.confidence), ("ambiguous_lines", ambiguous)),
+                code="order.rebuilt_from_positions",
+                message="the text layer's order could not be trusted; lines were rebuilt from "
+                "glyph positions (experimental: word spacing, brackets, marks and dates may be "
+                "wrong)",
+                severity="warning",
+                detail=(
+                    ("page_order_confidence", page_d.confidence),
+                    ("ambiguous_lines", ambiguous),
+                ),
             )
         ]
         return "\n".join(lines), "rebuilt-from-positions", issues
     issues = [
         Issue(
-            "order.uncertain",
-            "the order of the text layer could not be determined; it was kept as extracted",
-            "warning",
-            (("page_order_confidence", page_d.confidence),),
+            code="order.uncertain",
+            message="the order of the text layer could not be determined; it was kept as extracted",
+            severity="warning",
+            detail=(("page_order_confidence", page_d.confidence),),
         )
     ]
     return text, "text-layer", issues
 
 
-def build_pages(raw_pages: list[RawPage], *, repair_order: bool = True) -> list[Page]:
-    """Turn extracted pages into Pages with logical-order text, verdicts and issues."""
+def _failed_page(raw: RawPage) -> Page:
+    if raw.too_large:
+        issue = Issue(
+            code="page.too_large",
+            message="the page has more characters than the limit and was not read",
+            severity="error",
+            detail=(("characters", raw.too_large),),
+        )
+    elif raw.skipped:
+        issue = Issue(
+            code="page.skipped",
+            message=f"this page was not read: {raw.skipped}",
+            severity="error",
+        )
+    elif raw.timed_out:
+        issue = Issue(
+            code="page.timeout",
+            message="reading this page took too long; it was skipped",
+            severity="error",
+        )
+    else:
+        issue = Issue(
+            code="page.error", message=f"this page could not be read: {raw.error}", severity="error"
+        )
+    return Page(number=raw.number, text="", verdict="needs_ocr", issues=(issue,), source="none")
+
+
+def build_pages(
+    raw_pages: list[RawPage],
+    *,
+    repair_order: bool = True,
+    restore_spaces: bool = True,
+    glyph_source: GlyphSource | None = None,
+    plain: bool = False,
+) -> list[Page]:
+    """Turn extracted pages into Pages with logical-order text, verdicts and issues.
+
+    ``repair_order`` and ``restore_spaces`` toggle the two steps independently;
+    spaces are only restored on pages whose text layer is in logical order.
+    ``glyph_source`` is called only for pages whose order cannot be decided from
+    the text layer. ``plain`` marks text files (source ``"plain"``).
+    """
+    readable = [p for p in raw_pages if not p.failed]
     doc: OrderDiagnosis | None = None
-    if repair_order:
-        doc = diagnose("\n".join(p.stored_text for p in raw_pages if not p.timed_out))
+    if repair_order or restore_spaces:
+        doc = diagnose("\n".join(p.stored_text for p in readable))
     pages = []
     for raw in raw_pages:
-        issues = list(raw.issues)
-        if raw.timed_out or raw.error:
-            issues.append(
-                Issue(
-                    "page.timeout" if raw.timed_out else "page.error",
-                    "reading this page took too long; it was skipped"
-                    if raw.timed_out
-                    else f"this page could not be read: {raw.error}",
-                    "error",
-                )
-            )
-            pages.append(Page(raw.number, "", "needs_ocr", tuple(issues), "none"))
+        if raw.failed:
+            pages.append(_failed_page(raw))
             continue
-        if repair_order:
-            text, source, order_issues = _order_page(raw, doc)
+        source: PageSource
+        if repair_order or restore_spaces:
+            text, source, issues = _order_page(
+                raw, doc, glyph_source, repair_order=repair_order, restore_spaces=restore_spaces
+            )
         else:
-            text, source, order_issues = raw.stored_text, "text-layer", []
-        issues.extend(order_issues)
+            text, source, issues = raw.stored_text, "text-layer", []
+        if plain:
+            source = "plain"
+        verdict: Verdict
         verdict, verdict_issues = judge(text, raw.image_count, raw.map_errors)
         issues.extend(verdict_issues)
-        if verdict == "ok" and any(i.code.startswith("order.") for i in order_issues):
+        if verdict == "ok" and any(i.code in _CHANGED for i in issues):
             verdict = "repaired"
         if verdict == "empty":
             source = "none"
-        pages.append(Page(raw.number, text, verdict, tuple(issues), source))
+        pages.append(
+            Page(number=raw.number, text=text, verdict=verdict, issues=tuple(issues), source=source)
+        )
     return pages

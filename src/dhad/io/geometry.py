@@ -17,6 +17,7 @@ in the order the extractor gave them (logical), and are reversed with it.
 
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 
 from dhad.order.detect import is_arabic_letter
@@ -59,9 +60,14 @@ def rebuild_lines(glyphs: tuple[Glyph, ...], spaces: tuple[float, ...]) -> tuple
     if not lines:
         return [], 0
     means = [sum(g.baseline for g in line) / len(line) for line in lines]
+    # Lines run top to bottom, so their mean baselines decrease: search the negated
+    # list (increasing) for the nearest line of each space (n log n, not n x m).
+    keys = [-m for m in means]
     space_counts = [0] * len(lines)
     for y in spaces:
-        space_counts[min(range(len(means)), key=lambda j: abs(means[j] - y))] += 1
+        j = bisect.bisect_left(keys, -y)
+        nearest = min((k for k in (j - 1, j) if 0 <= k < len(keys)), key=lambda k: abs(keys[k] + y))
+        space_counts[nearest] += 1
     out: list[str] = []
     ambiguous = 0
     for line, n_spaces in zip(lines, space_counts, strict=True):

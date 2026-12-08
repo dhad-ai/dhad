@@ -12,3 +12,7 @@ Ideas that came up outside the current phase. Not commitments.
 - Persian/Urdu (`fa`, `ur`) profiles: ی/ي and ک/ك unification, ZWNJ-aware rules.
 - Search with inflections and synonyms (KSGAAL standard, section سابعًا "استعمال خصائص العربية في البحث"): an optional stemming/lemmatization adapter. Any processor (e.g. Farasa) needs a license review first: no copyleft or non-commercial licenses.
 - OCR plan for Phase 5 (discussed with the maintainer 2026-12-08). Biggest resource saving: OCR only pages whose verdict is needs_ocr. Default `[ocr]` provider: a light CPU engine (Tesseract or RapidOCR, Apache-2.0), chosen by measurement. Optional VLM providers, opt-in with explicit download and license shown on first use: `bakrianoo/arabic-legal-documents-ocr-1.0` (Gemma-3-4B fine-tune, Gemma license: needs maintainer approval), QARI-OCR (Qwen2-VL-2B, Apache-2.0). Excluded: Arabic-Nougat (GPL-3.0). Compare all on the same pages: character error rate, seconds per page, peak RAM/VRAM.
+
+- **Dictionary-based word segmentation for glued words** (from ADR-0026): split
+  glued tokens on rebuilt or reversed pages, where gap-based restoration is not
+  applied. Needs an openly licensed Arabic word list (license review first).

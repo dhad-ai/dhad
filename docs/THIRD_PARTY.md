@@ -15,7 +15,7 @@ status, install size).
 
 | Extra | Package | Version | License | Reason |
 |---|---|---|---|---|
-| `pdf` | pypdfium2 | >=5.15,<6 (5.15.2 tested) | BSD-3-Clause and Apache-2.0; bundles the PDFium binary, whose dependency licenses (read 2026-12-08) are Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL) and Unicode v3. The musllinux wheels also bundle libgcc/libstdc++ (GPL with the GCC Runtime Library Exception). pypdfium2's documentation is CC-BY-4.0. | Reading PDF text layers and glyph positions (ADR-0022). Listed as a reviewed exception in the runtime license check because its declared license is a compound string. |
+| `pdf` | pypdfium2 | >=5.15,<6 (5.15.2 tested) | BSD-3-Clause and Apache-2.0; bundles the PDFium binary, whose dependency licenses (read 2026-12-08) are Apache-2.0, BSD, MIT, Boost, zlib, libpng, FreeType (FTL) and Unicode v3. The musllinux wheels also bundle libgcc/libstdc++ (GPL with the GCC Runtime Library Exception). pypdfium2's documentation is CC-BY-4.0. | Reading PDF text layers and glyph positions (ADR-0022). Listed as a reviewed exception in the runtime license check because its declared license is a compound string; the exception names the reviewed versions, so a new release fails the check until its bundled licenses are read again. |
 
 ## Data
 

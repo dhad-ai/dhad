@@ -43,3 +43,13 @@ def test_allowed(lic: ModuleType, license_: str) -> None:
 )
 def test_disallowed(lic: ModuleType, license_: str) -> None:
     assert len(lic.disallowed([pkg(license_)])) == 1
+
+
+def test_reviewed_exception_applies_to_the_reviewed_string_only(lic: ModuleType) -> None:
+    declared, versions, _reason = lic.EXCEPTIONS["pypdfium2"]
+    reviewed = {"Name": "pypdfium2", "Version": min(versions), "License": declared}
+    changed = {**reviewed, "License": declared + ", GPL-3.0"}
+    unreviewed = {**reviewed, "Version": "999.0"}
+    assert lic.disallowed([reviewed]) == []
+    assert len(lic.disallowed([changed])) == 1
+    assert len(lic.disallowed([unreviewed])) == 1

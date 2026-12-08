@@ -4,7 +4,7 @@
 import dhad
 
 doc = dhad.load("report.pdf")           # PDF needs: pip install "dhad[pdf]"
-doc.text                                 # all pages, in logical order
+doc.text                                 # pages with usable text, in logical order
 for page in doc.pages:
     print(page.number, page.verdict, page.source, [i.code for i in page.issues])
 
@@ -14,14 +14,16 @@ clean = dhad.normalize(doc.text, "search")  # load() does not normalize
 `dhad.load` reads PDF, plain text (`.txt`, `.text`) and Markdown (`.md`,
 `.markdown`) files. Text files are split into pages at form feeds (`\f`).
 Images are accepted but get the verdict `needs_ocr`: dhad has no OCR yet.
+`doc.text` joins the pages whose verdict is not `needs_ocr` (their text is
+empty or unusable); read `doc.pages` to see which pages were left out.
 
 ## Verdicts
 
 | Verdict | Meaning |
 |---|---|
 | `ok` | The page has a usable text layer, already in logical order. |
-| `repaired` | The page has a usable text layer that dhad put back in logical order. The issues say how (`order.repaired`, `order.rebuilt_from_positions`). |
-| `needs_ocr` | No usable text: no text layer on a page with images, a page that is mostly image, too many characters the extractor could not map, at least half of the lines garbled, or a page that took too long to read. |
+| `repaired` | The page has a usable text layer that dhad changed: put back in logical order (`order.repaired`), rebuilt from glyph positions (`order.rebuilt_from_positions`, experimental) or with lost word spaces restored (`text.spaces_inserted`). A page is only called repaired if its text actually changed. |
+| `needs_ocr` | No usable text: no text layer on a page with images, a page that is mostly image, too many characters the extractor could not map, at least half of the lines garbled, or a page that could not be read (too slow, too many characters, the reader failed, or skipped because a document limit was reached). |
 | `mixed` | Some lines are garbled and some are fine (fewer than half garbled). The text is returned; the garbled lines need OCR. |
 | `empty` | No text and no images. |
 
@@ -37,7 +39,7 @@ real documents in the benchmark.
 | Rule | Threshold |
 |---|---|
 | A line is garbled if this share of its characters is U+FFFD, U+0000, private-use or a control character | 20% |
-| ... or if this share of its letters are Latin-1 accented letters (Arabic decoded with the wrong code page, such as `ÇáÚÑÈíÉ`) | 30% |
+| ... or if it has no Arabic letters, but re-decoding it as Windows-1256 turns this share of its letters into Arabic (lines of at least 5 letters; Arabic decoded with the wrong code page, such as `ÇáÚÑÈíÉ`; French or German text is not affected) | 60% |
 | The page needs OCR if this share of its lines is garbled (otherwise, with any garbled line, it is mixed) | 50% |
 | A page with images and fewer non-space characters than this is mostly image | 20 |
 | The page needs OCR if the extractor flagged this share of characters as badly mapped | 5% |
@@ -57,11 +59,13 @@ So for each page dhad:
 1. takes the text layer as extracted (pypdfium2);
 2. runs `diagnose_order` on it, and if the page alone has too little evidence,
    on the whole document;
-3. keeps it if it is logical, or repairs it with `fix_order` if it is reversed
+3. keeps it if it is logical (restoring lost word spaces, see below), or
+   repairs it with `fix_order` if it is reversed
    with enough confidence (lines that cannot be repaired with certainty are kept
    as extracted, issue `order.lines_kept`);
 4. only if neither is confident, rebuilds the lines from the positions of the
-   glyphs on the page (issue `order.rebuilt_from_positions`, a warning).
+   glyphs on the page (issue `order.rebuilt_from_positions`, a warning). This
+   step is **experimental**.
 
 Rebuilding from positions groups glyphs into lines by baseline, puts them in
 display order, chooses word boundaries from the largest gaps between glyphs
@@ -69,7 +73,41 @@ display order, chooses word boundaries from the largest gaps between glyphs
 logical order. On real pages the result is readable but **not exact**: word
 spacing can be wrong (a space too many or too few), and brackets, diacritics
 and dates can be misplaced. Treat such pages with care; the warning issue
-marks them.
+marks them. Multi-column and rotated pages are not supported by this step:
+their lines get mixed up.
+
+### Lost word spaces
+
+Some producers (seen in Word output) leave out the space character between
+some words, so the text layer has words glued together. For pages whose text
+layer is in logical order, dhad puts a space back where the gap between the
+ink of two neighbouring characters is wider than a word gap (issue
+`text.spaces_inserted`, with the number inserted and the threshold used). Turn
+it off with `dhad.load(path, restore_spaces=False)`; it is independent of
+`repair_order`. See DECISIONS.md, ADR-0026, and try it on your own files with
+`python scripts/space_report.py FILE.pdf`, which prints a sample to check.
+
+* The threshold is learned per page, from the gaps at the spaces the page does
+  have: 90% of the 10th percentile, at least 0.12 of the font size.
+* **Pages where gaps are not a reliable signal are left alone:** fewer than 8
+  real spaces, a learned threshold above 0.35 of the font size (in many fonts
+  the gap after letters such as ا or د inside a word is as wide as a word gap),
+  or more new spaces than the page already has. On the PDFs dhad was tried on,
+  only the Word output had spaces added; the others were left unchanged.
+* A space is only inserted before a letter, and after a letter or punctuation,
+  with an Arabic letter on at least one side (after punctuation only before an
+  Arabic letter, so URLs, e-mail addresses and numbers like `1.5` are not
+  split). Digits and Latin text are never split.
+* Vowel marks count as part of their letter's box.
+* After letters that do not join to the next one (such as ا د ر و), the gap
+  inside a word is naturally wider, so 1.3 times the threshold is needed.
+* If the result would differ from the text layer in anything but spaces, it
+  is not used.
+
+This is a heuristic. On the Word document it was developed on, the spaces it
+added were almost always right, but many glued words remained, where the
+producer left almost no gap. Check the issue on pages where exact spacing
+matters.
 
 ## Limits and isolation
 
@@ -81,16 +119,24 @@ dhad.load(path, limits=dhad.Limits(max_file_bytes=200 * 2**20, max_pages=5000, p
 |---|---|---|
 | `max_file_bytes` | 100 MiB | `ResourceLimitError` before the file is opened |
 | `max_pages` | 2000 | `ResourceLimitError` after the PDF is opened, before any page is read |
+| `max_chars_per_page` | 100,000 | the page is skipped: verdict `needs_ocr`, issue `page.too_large` (error) |
 | `page_timeout_s` | 30 s | the page is skipped: verdict `needs_ocr`, issue `page.timeout` (error); reading continues with a fresh worker |
+| `max_consecutive_timeouts` | 3 | after this many timeouts in a row, the remaining pages are skipped (issue `page.skipped`) |
+| `max_total_s` | 600 s | the remaining pages are skipped (issue `page.skipped`); the time is shared by reading the text layers and, for pages that need it, the glyph positions. With `isolate=True`, opening the file, each page's time limit and each worker restart are cut to the time left, so the overrun is a few seconds; with `isolate=False` a slow page can overrun it |
 
 By default (`isolate=True`) PDF pages are read in a separate Python process
-(`python -m dhad.io.worker`), so a slow or hostile page can be abandoned without
-affecting your program. No `if __name__ == "__main__"` guard is needed. With
-`isolate=False` pages are read in your process (faster for many small files)
-and the page time limit is not enforced.
+(this interpreter, started with `-c` code that removes the working directory
+from the import path first, so files there are never imported). A page that
+takes too long is abandoned and a fresh process reads the next one; a crash of
+the reader is reported as `page.error`, not as a timeout. No
+`if __name__ == "__main__"` guard is needed. With `isolate=False` pages are read
+in your process (faster for many small files), the page time limit is not
+enforced (`max_total_s` is still checked between pages), and a crash of the PDF library would affect your program.
 
-dhad never makes network calls while loading, and never runs code from a
-document.
+dhad makes no network calls while loading and does not run scripts embedded in
+documents. Parsing itself is done by PDFium (through pypdfium2); isolation
+limits the damage of a slow or crashing page, but it is not a security sandbox:
+the reader process has the same permissions as your program.
 
 ## What `load` does not do
 
@@ -100,7 +146,10 @@ document.
   alef-first (`fix_lam_alef_order`).
 * **No layout analysis.** Multi-column pages, tables, headers and footers are
   read line by line as the extractor returns them.
-* **Words glued together** in text layers that lack spaces (seen in Word
-  output) are not separated.
+* **Words glued together** are only separated on pages in logical order, by
+  a heuristic (see "Lost word spaces"); on rebuilt or repaired pages they are
+  not.
+* Pages rebuilt from glyph positions (macOS and Chrome output) are
+  **experimental** and not exact.
 * Lam-meem ligatures stored meem-first by Word are not repaired (see
   DECISIONS.md, ADR-0024).

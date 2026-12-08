@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
   `needs_ocr`, `mixed`, `empty`) and explained issues. Resource limits
   (`dhad.Limits`) and per-page timeouts in an isolated worker process. See
   `docs/load.md`.
+- Word spaces lost from PDF text layers (seen in Word output) are restored
+  from glyph positions on pages in logical order, with a per-page learned
+  threshold (issue `text.spaces_inserted`, ADR-0026). Turn off with
+  `load(restore_spaces=False)`.
+- Pages whose text layer is jumbled are rebuilt from glyph positions
+  (experimental, flagged with `order.rebuilt_from_positions`).
 - `dhad.fix_order()` and `dhad.diagnose_order()`: detect and repair Arabic
   that other tools emitted in visual order, with reversed words or with
   reversed letters. Rule-based, explained in `OrderDiagnosis.reasons`, and

@@ -94,6 +94,22 @@ Checklist for v0.1.0. `[x]` done, `[ ]` open. See DECISIONS.md for the why.
 - [x] Fresh review: blocker (a GIF's header does not bound its frames; GIF and animated WebP now refused) and 6 should-fix (CI job could skip, numbers in docs, time limits overstated, OCR pass ignored consecutive timeouts and failed restarts, rendering memory not capped (documented; IDEAS), broken table) plus nits, all fixed
 - [ ] Maintainer: approve the Phase 5 API; verify OCR output on real scanned pages from corpus/private
 
+## Phase 5b: OCR quality (added by the maintainer, 2026-12-08)
+
+Goal: better text from real scans (legal and government documents), measured before and after.
+(a) improve the built-in Tesseract path; (b) an optional provider for
+`bakrianoo/arabic-legal-documents-ocr-1.0` (Abu Bakr Soliman; Gemma-3-4B fine-tune for Arabic legal scans).
+
+- [ ] Plan (below), then tests first
+- [ ] (a1) Measurement first: `scripts/ocr_eval.py` on synthetic "scanned" pages written for dhad (legal-style text with Hijri dates, decree numbers, article numbers; Noto Naskh Arabic, OFL; rendered with Edge, then degraded: noise, blur, slight rotation, a stamp overlay). Reports character error rate overall and on digits/dates separately, seconds per page. Real pages from corpus/private are shown to the maintainer only; real-page ground truth only if the maintainer verifies it
+- [ ] (a2) Image preparation before Tesseract as named, toggleable steps (contrast stretch, as recommended on the bakrianoo model card; binarization), kept only where the measurement shows a gain
+- [ ] (a3) Digits and dates: a second pass on low-confidence words that contain digits; Latin runs re-read with `eng` (IDEAS.md)
+- [ ] (a4) Stamp and logo noise: use per-word confidences to report (not silently drop) noise; any removal is a named step, off unless measured safe
+- [ ] (b0) Gemma Terms of Use and Prohibited Use Policy read and summarized for the maintainer (not yet read: fetch was blocked)
+- [ ] (b1) Maintainer decisions: how dhad runs the model (local OpenAI-compatible server vs. transformers extra); where it is measured (this machine could not run a 2B VLM)
+- [ ] (b2) Provider + prompt for full page text (the card's prompt returns JSON details, not the full page); compared with Tesseract on the same pages: error rate, seconds per page, memory
+- [ ] Docs (docs/ocr.md), CHANGELOG, fresh review, maintainer sign-off
+
 ## Phase 6: integrations and CLI
 - [ ] not started
 

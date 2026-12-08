@@ -36,7 +36,7 @@ def test_subset_has_expected_size() -> None:
     assert sum(1 for line in lines if line and not line.startswith("#")) == 91605
 
 
-def test_conformance() -> None:
+def conformance_failures() -> list[int]:
     failures = []
     for number, line in cases():
         fields = line.split(";")
@@ -47,7 +47,27 @@ def test_conformance() -> None:
         expected = (int(fields[2]), fields[3].split(), fields[4].split())
         if (result.paragraph_level, levels, order) != expected:
             failures.append(number)
+    return failures
+
+
+def test_conformance() -> None:
+    failures = conformance_failures()
     assert not failures, f"{len(failures)} of {len(cases())} failed, first lines: {failures[:10]}"
+
+
+@pytest.mark.parametrize(
+    ("target", "mutant"),
+    [
+        ("_bracket_pairs", lambda *args: []),  # rule N0 switched off
+        ("_strong", lambda cls: {"L": "L", "R": "R"}.get(cls)),  # EN/AN no longer count as R
+    ],
+)
+def test_conformance_test_detects_broken_rules(
+    monkeypatch: pytest.MonkeyPatch, target: str, mutant: object
+) -> None:
+    """The conformance test is not vacuous: breaking a rule makes it fail."""
+    monkeypatch.setattr(bidi, target, mutant)
+    assert conformance_failures()
 
 
 @pytest.mark.parametrize(

@@ -10,9 +10,11 @@ from __future__ import annotations
 
 __all__ = [
     "DhadError",
+    "DhadWarning",
     "InputError",
     "MissingExtraError",
     "OrderRepairError",
+    "OrderRepairWarning",
     "ProfileError",
     "ProviderError",
     "ResourceLimitError",
@@ -55,3 +57,11 @@ class TokenizerError(DhadError):
 
 class ProviderError(DhadError):
     """An OCR provider failed."""
+
+
+class DhadWarning(UserWarning):
+    """Base class for all warnings emitted by dhad."""
+
+
+class OrderRepairWarning(DhadWarning):
+    """Some lines could not be repaired safely and were left unchanged."""

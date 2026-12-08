@@ -5,11 +5,22 @@ Lines without Arabic letters are never changed.
 
 from __future__ import annotations
 
+import itertools
+import re
+from dataclasses import dataclass
+from typing import Literal
+
 from dhad._unicode.bidi_tables import BIDI_MIRRORING
 from dhad.order import bidi
 from dhad.order.detect import is_arabic_letter
 
-__all__ = ["reverse_letters_line", "reverse_words_line", "unvisual_line"]
+__all__ = [
+    "LineRepair",
+    "repair_visual_line",
+    "reverse_letters_line",
+    "reverse_words_line",
+    "unvisual_line",
+]
 
 
 def _has_arabic(line: str) -> bool:
@@ -67,35 +78,219 @@ def unvisual_line(line: str) -> tuple[str, bool]:
     """Recover logical order from a line in visual order (right-to-left paragraph).
 
     The inverse of the bidi algorithm is not unique, so two candidates are built
-    and the first one that renders back to exactly ``line`` is returned with
-    ``True``. If neither does, the first candidate is returned with ``False``.
+    and combined until the result renders back to exactly ``line``. Returns
+    ``(repaired, True)`` when that succeeds and ``(line, False)`` (the input,
+    unchanged) when it does not: an unverified repair is never returned.
 
     Raises:
         OrderRepairError: the line contains explicit bidi embedding or isolate
             characters.
     """
+    status = repair_visual_line(line)
+    return status.text, status.outcome == "repaired"
+
+
+@dataclass(frozen=True, slots=True)
+class LineRepair:
+    """Result of repairing one visual line."""
+
+    text: str  # the repaired line, or the input line when not "repaired"
+    outcome: Literal["repaired", "unverified", "ambiguous"]
+
+
+def repair_visual_line(line: str, *, guess: bool = False) -> LineRepair:
+    """Like ``unvisual_line``, but tells unverifiable and ambiguous lines apart.
+
+    A line is ambiguous when a token with Latin letters sits next to a token with
+    digits with no Arabic letter between them (``AI 2026``, ``3.5 RAG``,
+    ``OCR +966``): several logical orders render to the same visual line. Such a
+    line is kept unchanged unless the Latin token is a known unit (``20 MB``,
+    read number first) or ``guess`` is true (then the reading that keeps
+    left-to-right runs together, "Latin then number", is used).
+    """
     if not _has_arabic(line):
-        return line, True
+        return LineRepair(line, "repaired")
+    ambiguous = _has_ambiguous_neighbours(line)
+    if ambiguous == "other" and not guess:
+        return LineRepair(line, "ambiguous")  # kept anyway: no need to search
     first = _candidate_from_visual_runs(line)
     second = _candidate_from_logical_runs(line)
-    # Both candidates put every Arabic letter in the same place; they differ only
-    # in the stretches between Arabic letters (numbers, Latin, punctuation). Start
-    # from the first candidate and switch single stretches to the second one while
-    # that brings the rendering closer to the input line.
-    chars = list(first)
-    segments = _segments(first)
-    best = _mismatch(chars, line)
-    improved = True
-    while best and improved:
-        improved = False
-        for start, end in segments:
-            if chars[start:end] == list(second[start:end]):
+    from_first = _search(first, second, line)
+    readings = {r for r in (from_first, _search(second, first, line)) if r}
+    if not readings:
+        return LineRepair(line, "unverified")
+    if not ambiguous and len(readings) == 1:
+        return LineRepair(readings.pop(), "repaired")
+    if ambiguous == "units":
+        unit_first = {_prefer_number_then_unit(r, line) for r in readings}
+        if len(unit_first) == 1:
+            return LineRepair(unit_first.pop(), "repaired")
+    if guess:
+        chosen = from_first if from_first is not None else sorted(readings)[0]
+        return LineRepair(_prefer_number_then_unit(chosen, line), "repaired")
+    return LineRepair(line, "ambiguous")
+
+
+_DIGITS = frozenset(
+    "0123456789"
+    + "".join(map(chr, range(0x0660, 0x066A)))
+    + "".join(map(chr, range(0x06F0, 0x06FA)))
+)
+
+
+def _has_ambiguous_neighbours(line: str) -> Literal["", "units", "other"]:
+    """Whether a Latin token and a digit token are neighbours with no Arabic letter between.
+
+    Returns "units" if every such pair involves a known unit, "other" if any does
+    not, and "" if there is none.
+    """
+    found: Literal["", "units", "other"] = ""
+    for start, end in _segments(line):
+        tokens = line[start:end].split()
+        for a, b in itertools.pairwise(tokens):
+            if not (_is_ltr(a) and _is_ltr(b)):
                 continue
-            trial = chars[:start] + list(second[start:end]) + chars[end:]
-            score = _mismatch(trial, line)
-            if score < best:
-                chars, best, improved = trial, score, True
-    return "".join(chars), best == 0
+            # Plain words next to plain words, and numbers next to numbers, form one
+            # unambiguous run; every other pair of left-to-right tokens does not.
+            if (
+                _PLAIN_WORD.fullmatch(a.strip(_TRAIL)) and _PLAIN_WORD.fullmatch(b.strip(_TRAIL))
+            ) or (_NUMBER.fullmatch(a) and _NUMBER.fullmatch(b)):
+                continue
+            pair = {a, b}
+            units = {t for t in pair if t in UNITS}
+            if units and len(units) == 1 and any(_NUMBER.fullmatch(t) for t in pair - units):
+                found = found or "units"
+                continue
+            return "other"
+    return found
+
+
+_PLAIN_WORD = re.compile("[A-Za-z]+")
+_TRAIL = ".,:;!?" + "".join(map(chr, (0x060C, 0x061B, 0x061F)))  # trailing punctuation
+_NUMBER = re.compile("[0-9" + "".join(map(chr, range(0x0660, 0x066A))) + "]+([.,:/][0-9]+)*")
+
+
+def _is_ltr(token: str) -> bool:
+    """Whether a token has left-to-right content: Latin letters or digits."""
+    return any((c.isascii() and c.isalpha()) or c in _DIGITS for c in token)
+
+
+def _search(start: str, other: str, line: str) -> str | None:
+    """Switch stretches of ``start`` to ``other`` until the rendering equals ``line``.
+
+    Both candidates put every Arabic letter in the same place; they differ only
+    in the stretches between Arabic letters (numbers, Latin, punctuation).
+    Stretches are tried first, then their space-separated pieces. The number of
+    trial renderings is capped (long lines). Returns None if no exact match.
+    """
+    chars = list(start)
+    best = _mismatch(chars, line)
+    trials = 0
+    for segments in (_segments(start), _pieces(start)):
+        improved = True
+        while best and improved and trials < MAX_TRIALS:
+            improved = False
+            for begin, end in segments:
+                if trials >= MAX_TRIALS:
+                    break
+                if chars[begin:end] == list(other[begin:end]):
+                    continue
+                trial = chars[:begin] + list(other[begin:end]) + chars[end:]
+                trials += 1
+                score = _mismatch(trial, line)
+                if score < best:
+                    chars, best, improved = trial, score, True
+    return None if best else "".join(chars)
+
+
+# Trial renderings per line before giving up (each costs one pass over the line).
+MAX_TRIALS = 64
+
+# Units written after a number ("20 MB"). "20 MB" and "MB 20" look the same in
+# visual order; for these units the number-first reading is chosen.
+UNITS = frozenset(
+    [
+        "B",
+        "KB",
+        "MB",
+        "GB",
+        "TB",
+        "PB",
+        "kB",
+        "Kbps",
+        "Mbps",
+        "Gbps",
+        "Hz",
+        "kHz",
+        "MHz",
+        "GHz",
+        "mg",
+        "g",
+        "kg",
+        "t",
+        "mm",
+        "cm",
+        "m",
+        "km",
+        "ms",
+        "s",
+        "min",
+        "h",
+        "px",
+        "pt",
+        "dpi",
+        "mAh",
+        "W",
+        "kW",
+        "MW",
+        "V",
+        "A",
+        "mL",
+        "L",
+        "USD",
+        "EUR",
+        "GBP",
+        "SAR",
+        "AED",
+        "KWD",
+        "QAR",
+        "BHD",
+        "OMR",
+        "EGP",
+        "JOD",
+    ]
+)
+_UNIT_FIRST = re.compile(r"(?<![\w.])([A-Za-z]+) (\d+(?:[.,]\d+)*)(?![\w.])")
+
+
+def _prefer_number_then_unit(candidate: str, visual: str) -> str:
+    """Swap "MB 20" to "20 MB" when the unit is known and the rendering still matches."""
+
+    def swap(match: re.Match[str]) -> str:
+        unit, number = match.group(1), match.group(2)
+        return f"{number} {unit}" if unit in UNITS else match.group(0)
+
+    swapped = _UNIT_FIRST.sub(swap, candidate)
+    if swapped != candidate and bidi.to_visual(swapped, "rtl") == visual:
+        return swapped
+    return candidate
+
+
+def _pieces(text: str) -> list[tuple[int, int]]:
+    """Space-separated pieces of the stretches between Arabic letters."""
+    spans: list[tuple[int, int]] = []
+    for start, end in _segments(text):
+        i = start
+        while i < end:
+            if text[i] == " ":
+                i += 1
+                continue
+            j = i
+            while j < end and text[j] != " ":
+                j += 1
+            spans.append((i, j))
+            i = j
+    return spans
 
 
 def _segments(text: str) -> list[tuple[int, int]]:

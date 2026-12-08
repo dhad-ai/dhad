@@ -66,6 +66,7 @@ _INITIAL_ONLY_END = re.compile("[إآ][وفب]?$")
 # Punctuation that attaches to the word before it in logical text.
 ATTACHED_PUNCT = frozenset(".,:;!?،؛؟…")
 SENTENCE_END = frozenset(".!?:؟…")
+WORD_ORDER_END = frozenset(".!?؟")  # sentence ends that do not start labels
 
 
 def is_arabic_letter(ch: str) -> bool:
@@ -146,7 +147,12 @@ def _line_votes(line: str) -> tuple[int, int]:
     first, last = tokens[0], tokens[-1]
     if last[-1] in SENTENCE_END:
         return 1, 0
-    if first[0] in SENTENCE_END or first[-1] in SENTENCE_END:
+    if first[0] in SENTENCE_END:  # visual order: punctuation drawn at the line start
+        return 0, 1
+    # Word order reversed: the sentence-final word, with its full stop or question
+    # mark, comes first. Not ":" (labels, Q&A: "س: ..."), and the token must be a
+    # real word (at least 2 Arabic letters), not a list marker ("1.", "أ.").
+    if first[-1] in WORD_ORDER_END and sum(c in _LETTERS for c in first) >= 2:
         return 0, 1
     return 0, 0
 
@@ -213,7 +219,7 @@ def diagnose(text: str) -> OrderDiagnosis:
                 "letters are reversed but word order cannot be determined; "
                 "pass kind='reversed_line' or kind='reversed_letters'"
             )
-            return OrderDiagnosis("reversed_line", 0.0, tuple(reasons))
+            return OrderDiagnosis("unknown", 0.0, tuple(reasons))
         kind: Kind = "reversed_line" if visual else "reversed_letters"
         reasons.append(f"word order {'reversed' if visual else 'logical'}: {order_conf:.2f}")
         return OrderDiagnosis(kind, round(min(letter_conf, order_conf), 4), tuple(reasons))

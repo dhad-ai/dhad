@@ -14,9 +14,14 @@ def test_version_is_pep440_string() -> None:
 
 
 def test_all_errors_derive_from_dhad_error() -> None:
+    """Exceptions derive from DhadError; warnings from DhadWarning (a UserWarning)."""
     for name in errors.__all__:
         cls = getattr(errors, name)
-        assert issubclass(cls, dhad.DhadError), name
+        if name.endswith("Warning"):
+            assert issubclass(cls, errors.DhadWarning), name
+            assert issubclass(cls, UserWarning), name
+        else:
+            assert issubclass(cls, dhad.DhadError), name
 
 
 def test_py_typed_marker_ships() -> None:

@@ -167,3 +167,36 @@ def reverse_words_text(text: str) -> str:
                 groups.append([token])
         out_lines.append(" ".join(" ".join(g) for g in reversed(groups)))
     return "\n".join(out_lines)
+
+
+# Harder tokens: brackets around Latin, currency, signs, ranges, units, e-mail,
+# URL, Arabic-Indic digits. A number directly followed by a Latin word that is
+# not a known unit is still separated (that case is ambiguous; see docs/order.md).
+HARD_TOKENS = (
+    "(AI)",
+    "(RAG)",
+    "$100",
+    "-5",
+    "10-20",
+    "20 MB",
+    "5 kg",
+    "3 GHz",
+    "info@example.com",
+    "https://example.com/a?b=1",
+    "١٢٣",
+    "٣٫٥",
+    "١٠٪",
+)
+
+
+def hard_logical_text(seed: int, lines: int = 16) -> str:
+    """Like logical_text, with one or two hard tokens inserted in most lines."""
+    rng = random.Random(seed)
+    out = []
+    for _ in range(lines):
+        words = logical_line(rng, rng.randint(6, 14)).split(" ")
+        for _ in range(rng.randint(0, 2)):
+            k = rng.randrange(1, len(words))
+            words.insert(k, rng.choice(HARD_TOKENS))
+        out.append(" ".join(words))
+    return "\n".join(out)

@@ -19,14 +19,20 @@ def test_profiles_listing() -> None:
     listed = dhad.profiles()
     assert set(listed) == set(PROFILES)
     assert listed["quran-safe"] == ("strip_bidi_controls",)
-    assert listed["display"] == ("map_presentation_forms", "strip_stray_bidi_controls")
+    assert listed["display"] == (
+        "map_presentation_forms",
+        "fix_lam_alef_order",
+        "strip_stray_bidi_controls",
+    )
     assert listed["embedding"] == (
         "map_presentation_forms",
+        "fix_lam_alef_order",
         "strip_tatweel",
         "strip_bidi_controls",
     )
     assert listed["search"] == (
         "map_presentation_forms",
+        "fix_lam_alef_order",
         "strip_tatweel",
         "strip_harakat",
         "strip_quranic_recitation_marks",
@@ -41,6 +47,7 @@ def test_steps_listing_marks_lossy_steps() -> None:
     info = {st.name: st for st in dhad.steps()}
     assert set(info) == {
         "map_presentation_forms",
+        "fix_lam_alef_order",
         "strip_tatweel",
         "strip_harakat",
         "strip_quranic_recitation_marks",

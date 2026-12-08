@@ -42,6 +42,7 @@ def _step(func: Callable[[str], str], *, lossy: bool, summary: str) -> Step:
 # controls are removed before unify_alef so "alef, control, hamza" is unified.
 _AR_STEPS: tuple[Step, ...] = (
     _step(s.map_presentation_forms, lossy=False, summary="presentation forms to base letters"),
+    _step(s.fix_lam_alef_order, lossy=False, summary="restore lam-alef stored alef-first"),
     _step(s.strip_tatweel, lossy=False, summary="remove tatweel U+0640"),
     _step(s.strip_harakat, lossy=True, summary="remove harakat and superscript alef"),
     _step(
@@ -64,11 +65,16 @@ _AR_STEPS: tuple[Step, ...] = (
 
 _AR_PROFILES: dict[str, frozenset[str]] = {
     "quran-safe": frozenset({"strip_bidi_controls"}),
-    "display": frozenset({"map_presentation_forms", "strip_stray_bidi_controls"}),
-    "embedding": frozenset({"map_presentation_forms", "strip_bidi_controls", "strip_tatweel"}),
+    "display": frozenset(
+        {"map_presentation_forms", "fix_lam_alef_order", "strip_stray_bidi_controls"}
+    ),
+    "embedding": frozenset(
+        {"map_presentation_forms", "fix_lam_alef_order", "strip_bidi_controls", "strip_tatweel"}
+    ),
     "search": frozenset(
         {
             "map_presentation_forms",
+            "fix_lam_alef_order",
             "strip_bidi_controls",
             "strip_tatweel",
             "strip_harakat",

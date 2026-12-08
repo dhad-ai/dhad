@@ -19,6 +19,7 @@ __all__ = [
     "Edit",
     "alef_maqsura_to_yeh",
     "digits_to_ascii",
+    "fix_lam_alef_order",
     "map_presentation_forms",
     "strip_bidi_controls",
     "strip_harakat",
@@ -98,6 +99,32 @@ def map_presentation_forms(text: str) -> str:
     unchanged (ADR-0012, ADR-0016).
     """
     return text.translate(PRESENTATION_FORMS)
+
+
+# fix_lam_alef_order (ADR-0024). An alef followed by another alef form and then lam
+# never starts a correct Arabic word; PDF producers (seen in Word and macOS Quartz
+# output) store the lam-alef ligature alef-first, turning "al-" + hamza-alef into
+# that sequence. Only at the start of a word, after an optional one-letter prefix
+# (wa, fa, bi, ka, li), because text layers that lose spaces glue words together.
+_ARABIC_WORD_CHAR = "ء-يٮ-ۓەۺ-ۿݐ-ݿࢠ-ࣉﭐ-﷿ﹰ-ﻼ\u064b-\u065f\u0670ـ"
+_LAM_ALEF_SWAPPED = re.compile("(?<![" + _ARABIC_WORD_CHAR + "])([وفبكل]?)ا([اأإآ])ل")
+
+
+def _lam_alef_fixed(match: re.Match[str]) -> str:
+    return match.group(1) + "ال" + match.group(2)
+
+
+def fix_lam_alef_order(text: str) -> str:
+    """Restore lam-alef ligatures stored alef-first at the start of words.
+
+    For example alef, hamza-below alef, lam (as Word PDFs store "al-isdar") becomes
+    alef, lam, hamza-below alef. Not lossy: it restores the intended letters.
+    """
+    return _LAM_ALEF_SWAPPED.sub(_lam_alef_fixed, text)
+
+
+def _fix_lam_alef_edits(text: str) -> list[Edit]:
+    return [(m.start(), m.end(), _lam_alef_fixed(m)) for m in _LAM_ALEF_SWAPPED.finditer(text)]
 
 
 _STRIP_BIDI: dict[int, str | None] = {ord(c): None for c in BIDI_CONTROLS}
@@ -260,6 +287,7 @@ _PRESENTATION_FORMS: dict[int, str | None] = dict(PRESENTATION_FORMS)
 # Step name -> function reporting the edits that step makes to its input.
 EDITS: dict[str, Callable[[str], list[Edit]]] = {
     "map_presentation_forms": _translate_edits(_PRESENTATION_FORMS),
+    "fix_lam_alef_order": _fix_lam_alef_edits,
     "strip_tatweel": _translate_edits({ord(TATWEEL): None}),
     "strip_harakat": _translate_edits(_STRIP_HARAKAT),
     "strip_quranic_recitation_marks": _translate_edits(_STRIP_RECITATION),

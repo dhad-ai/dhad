@@ -86,7 +86,12 @@ ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
 * The model reports no confidence, so these pages never get
   `ocr.low_confidence`. Like any OCR, check numbers that matter.
 * Pass `ocr=dhad.ocr.OllamaOcr(model=..., prompt=...)` to use another model
-  served by Ollama.
+  served by Ollama, or write your own provider (below) for any other engine.
+  dhad ships presets only for engines it has measured as safe for numbers.
+  For example, `bakrianoo/arabic-legal-documents-ocr-1.0` (a model for Arabic
+  legal scans) had a lower error rate than Tesseract on dhad's pages, but it
+  rewrote dates (`١٤٤٦/٠٣/١٢` became `١٢/٣/١٤٤٦`) and changed some digits, so it
+  has no preset (ADR-0031). Check its license (Gemma Terms of Use) before use.
 
 ## What an OCR'd page looks like
 

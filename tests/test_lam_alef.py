@@ -42,6 +42,13 @@ def test_fixes_alef_first_lam_alef_at_word_start(given: str, expected: str) -> N
         "الإصدار",  # already correct
         "الان",  # al-an
         "abc",
+        # The negation "la" glued to a word that starts with alef + lam: a correct
+        # word. li- + al- is written with one lam-lam and no alef (lil-isdar), so
+        # "li" is not a prefix this rule may skip (review, 2026-12-10).
+        "لاإله",  # la-ilaha, unspaced
+        "لاإلى",  # la-ila
+        "لاالتزام",  # la-iltizam
+        "ولاإله",  # wa-la-ilaha
     ],
 )
 def test_leaves_everything_else(kept: str) -> None:
@@ -57,6 +64,32 @@ def test_step_is_registered_but_not_in_quran_safe() -> None:
     assert not info["fix_lam_alef_order"].lossy
 
 
-def test_runs_right_after_presentation_forms() -> None:
+def test_runs_after_every_step_that_deletes_or_unifies_letters() -> None:
+    # A deleted tatweel, mark or bidi control, or a unified alef, can complete the
+    # pattern; running the repair before them made normalize() non-idempotent.
     order = [st.name for st in dhad.steps()]
-    assert order.index("fix_lam_alef_order") == order.index("map_presentation_forms") + 1
+    for earlier in (
+        "map_presentation_forms",
+        "strip_tatweel",
+        "strip_harakat",
+        "strip_bidi_controls",
+        "strip_stray_bidi_controls",
+        "unify_alef",
+    ):
+        assert order.index(earlier) < order.index("fix_lam_alef_order")
+
+
+@pytest.mark.parametrize("profile", ["display", "embedding", "search"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "اـأل",  # alef, tatweel, alef-hamza, lam
+        "ا‎أل",  # alef, LRM, alef-hamza, lam
+        "ا‫‬أل",  # alef, RLE, PDF, alef-hamza, lam
+        "إأل",  # unify_alef makes alef, alef, lam
+        "اَأل",  # alef, fatha, alef-hamza, lam
+    ],
+)
+def test_found_by_review_is_idempotent(profile: str, text: str) -> None:
+    once = dhad.normalize(text, profile)
+    assert dhad.normalize(once, profile) == once

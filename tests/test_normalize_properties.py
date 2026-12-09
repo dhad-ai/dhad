@@ -102,3 +102,31 @@ def test_explain_chain_matches_normalize(text: str, profile: str) -> None:
             cursor = ch.start + len(ch.old)
         rebuilt.append(change.before[cursor:])
         assert "".join(rebuilt) == change.after
+
+
+# A small alphabet that actually builds the patterns steps react to (alef forms,
+# lam, one-letter prefixes, tatweel, marks, bidi controls), so interactions
+# between steps are found: the wide alphabet above almost never produces them
+# (a review found non-idempotent inputs it had missed, 2026-12-10).
+dense_text = st.text(
+    alphabet=st.sampled_from(
+        "\u0627\u0623\u0625\u0622\u0671\u0644\u0648\u0641\u0628\u0643\u0647\u0649\u0629"
+        "\u0640\u064e\u064f\u0650\u0651\u0652\u0670 "
+        + BIDI
+        + "\ufefb\ufef7\ufef9\ufef5"  # lam-alef presentation forms
+    ),
+    max_size=12,
+)
+
+
+@given(dense_text, st.sets(st.sampled_from(STEP_NAMES)))
+def test_steps_are_idempotent_on_dense_patterns(text: str, wanted: set[str]) -> None:
+    enable, disable = sorted(wanted - DISPLAY), sorted(DISPLAY - wanted)
+    once = dhad.normalize(text, "display", enable=enable, disable=disable)
+    assert dhad.normalize(once, "display", enable=enable, disable=disable) == once
+
+
+@given(dense_text, st.sampled_from(["display", "embedding", "search", "quran-safe"]))
+def test_profiles_are_idempotent_on_dense_patterns(text: str, profile: str) -> None:
+    once = dhad.normalize(text, profile)
+    assert dhad.normalize(once, profile) == once

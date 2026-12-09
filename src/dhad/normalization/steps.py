@@ -105,9 +105,11 @@ def map_presentation_forms(text: str) -> str:
 # never starts a correct Arabic word; PDF producers (seen in Word and macOS Quartz
 # output) store the lam-alef ligature alef-first, turning "al-" + hamza-alef into
 # that sequence. Only at the start of a word, after an optional one-letter prefix
-# (wa, fa, bi, ka, li), because text layers that lose spaces glue words together.
+# (wa, fa, bi, ka), because text layers that lose spaces glue words together. Not
+# li-: li- + al- is written lam-lam without the alef (lil-isdar), while the negation
+# "la" glued to a word starting with alef + lam (la-ilaha) is correct and must stay.
 _ARABIC_WORD_CHAR = "ء-يٮ-ۓەۺ-ۿݐ-ݿࢠ-ࣉﭐ-﷿ﹰ-ﻼ\u064b-\u065f\u0670ـ"
-_LAM_ALEF_SWAPPED = re.compile("(?<![" + _ARABIC_WORD_CHAR + "])([وفبكل]?)ا([اأإآ])ل")
+_LAM_ALEF_SWAPPED = re.compile("(?<![" + _ARABIC_WORD_CHAR + "])([وفبك]?)ا([اأإآ])ل")
 
 
 def _lam_alef_fixed(match: re.Match[str]) -> str:

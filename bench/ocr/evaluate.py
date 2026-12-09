@@ -16,6 +16,8 @@ For each image it reports:
   amounts, codes) found intact in the output, multiset match. A number is a
   run of digits joined by / : . or -, and Arabic-Indic digits are compared as
   ASCII digits, so 1446/04/01 written either way counts as found.
+* CER after dhad.normalize(profile "embedding") on both sides: what reaches
+  a RAG pipeline that uses dhad (bidi marks an engine adds are removed there).
 * seconds per page.
 
 Writes bench/out/ocr/<label>.json and prints a Markdown table with the
@@ -38,6 +40,7 @@ PAGES = ROOT / "bench" / "ocr" / "pages"
 IMAGES = ROOT / "bench" / "out" / "ocr" / "pages"
 OUT = ROOT / "bench" / "out" / "ocr"
 
+PROFILE = "embedding"  # what a RAG pipeline would apply (strips bidi controls, tatweel)
 _SPACE = re.compile(r"\s+")
 _NUMBER = re.compile(r"[0-9٠-٩]+(?:[/:.\-][0-9٠-٩]+)*")
 _TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -75,10 +78,15 @@ def number_recall(expected: str, got: str) -> tuple[int, int]:
 
 
 def score(expected: str, got: str) -> dict[str, Any]:
+    import dhad
+
     want, have = squash(expected), squash(got)
     found, total = number_recall(expected, got)
+    want_n = squash(dhad.normalize(expected, PROFILE))
+    have_n = squash(dhad.normalize(got, PROFILE))
     return {
         "cer": distance(have, want) / max(len(want), 1),
+        "cer_normalized": distance(have_n, want_n) / max(len(want_n), 1),
         "numbers_found": found,
         "numbers_total": total,
     }
@@ -157,18 +165,19 @@ def main() -> None:
     )
 
     print(f"## {args.label} ({report['date']}; {versions}; {report['machine']})\n")
-    print("| variant | pages | CER | numbers found | s/page |")
-    print("|---|---|---|---|---|")
+    print(f"| variant | pages | CER | CER after {PROFILE} | numbers found | s/page |")
+    print("|---|---|---|---|---|---|")
     for variant in ("clean", "scan", "poor"):
         part = [r for r in rows if r["variant"] == variant]
         if not part:
             continue
         cer = sum(r["cer"] for r in part) / len(part)
+        cer_n = sum(r["cer_normalized"] for r in part) / len(part)
         found = sum(r["numbers_found"] for r in part)
         total = sum(r["numbers_total"] for r in part)
         secs = [r["seconds"] for r in part if r["seconds"] is not None]
         mean_s = f"{sum(secs) / len(secs):.1f}" if secs else "-"
-        print(f"| {variant} | {len(part)} | {cer:.1%} | {found}/{total} | {mean_s} |")
+        print(f"| {variant} | {len(part)} | {cer:.1%} | {cer_n:.1%} | {found}/{total} | {mean_s} |")
 
 
 if __name__ == "__main__":

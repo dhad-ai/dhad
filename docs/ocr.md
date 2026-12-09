@@ -76,6 +76,9 @@ ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
   apply to it; `max_total_s` (600 s by default) is checked between pages. A
   vision model takes far longer per page than Tesseract, so raise
   `max_total_s` for long scans, or the remaining pages get `ocr.skipped`.
+* If the model writes one phrase over and over instead of reading the page (a
+  loop seen on real scans), that page gets `ocr.failed` instead of the
+  invented text.
 * If Ollama cannot be reached or does not have the model, the first page gets
   `ocr.failed` with the reason and OCR stops for the rest of the document
   (`ocr.skipped`).

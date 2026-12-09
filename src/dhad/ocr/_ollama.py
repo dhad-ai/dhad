@@ -42,6 +42,7 @@ NUQTA_PROMPT = (
 DEFAULT_URL = "http://127.0.0.1:11434"
 MAX_REPLY_BYTES = 16 * 1024 * 1024  # a page of text is far smaller; caps a misbehaving server
 MAX_OUTPUT_TOKENS = 4096  # stops a model that repeats itself
+LOOP_REPEATS = 8  # a phrase repeated this many times in a row is a model loop, not a page
 
 # No proxy, ever: page images go to the given URL only (not to HTTP_PROXY or the
 # system proxy, which urllib would use by default, even for 127.0.0.1).
@@ -68,6 +69,26 @@ def png_gray(pixels: bytes, width: int, height: int, bytes_per_line: int) -> byt
         + chunk(b"IDAT", zlib.compress(rows, 6))
         + chunk(b"IEND", b"")
     )
+
+
+def looping(text: str, repeats: int = LOOP_REPEATS, longest: int = 8) -> bool:
+    """True if a phrase of 1 to ``longest`` words, with a letter in it, repeats back to back.
+
+    Vision models sometimes fall into a loop and write one invented phrase over
+    and over instead of reading the page. Rule lines and digit runs (no letters)
+    do not count.
+    """
+    words = text.split()
+    for size in range(1, longest + 1):
+        for start in range(len(words) - size * repeats + 1):
+            phrase = words[start : start + size]
+            if not any(ch.isalpha() for word in phrase for ch in word):
+                continue
+            if all(
+                words[start + k * size : start + (k + 1) * size] == phrase for k in range(repeats)
+            ):
+                return True
+    return False
 
 
 def _is_local(url: str) -> bool:
@@ -152,6 +173,10 @@ class OllamaOcr:
         text = reply.get("response") if isinstance(reply, dict) else None
         if not isinstance(text, str):
             raise ProviderError("Ollama's reply has no text")
+        if looping(text):
+            raise ProviderError(
+                f"the model repeated one phrase {LOOP_REPEATS}+ times instead of reading the page"
+            )
         return OcrResult(text=text.strip(), confidence=None)
 
 

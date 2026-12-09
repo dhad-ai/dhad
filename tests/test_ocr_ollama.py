@@ -244,3 +244,26 @@ def test_png_gray_rejects_short_pixels() -> None:
 def test_dpi_is_150_by_default() -> None:
     assert dhad.ocr.nuqta().dpi == 150
     assert dhad.ocr.nuqta().name == "ollama:" + NUQTA_MODELS["0.8b"]
+
+
+def test_a_looping_reply_fails_the_page(ollama: FakeOllama) -> None:
+    # A real 0.8B reply on a scanned page: one invented name pair, over and over.
+    loop = " ".join(["\u0623\u0628\u0648 \u0627\u0644\u062d\u0633\u064a\u0646\u064a"] * 12)
+    ollama.reply = {"response": "\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 " + loop}
+    with pytest.raises(ProviderError, match="repeated"):
+        dhad.ocr.nuqta(url=ollama.url).recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u0627\u0644\u0645\u0627\u062f\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 "
+        * 3,  # a few repeats are normal
+        "- - - - - - - - - - - - - - - -",  # a rule line: no letters
+        "\u0661 \u0662 \u0663 \u0664 \u0665 \u0666 \u0667 \u0668 \u0669",
+    ],
+)
+def test_normal_replies_are_kept(ollama: FakeOllama, text: str) -> None:
+    ollama.reply = {"response": text}
+    result = dhad.ocr.nuqta(url=ollama.url).recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
+    assert result.text == text.strip()

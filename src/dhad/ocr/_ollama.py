@@ -181,7 +181,7 @@ class OllamaOcr:
 
 
 def nuqta(
-    size: str = "0.8b",
+    size: str = "4b",
     *,
     url: str = DEFAULT_URL,
     dpi: int = 150,
@@ -191,10 +191,12 @@ def nuqta(
 
     Needs Ollama running and the model pulled once::
 
-        ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
+        ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-4B-GGUF:Q4_K_M
 
-    ``size`` is "0.8b" or "4b". PDF pages are rendered at ``dpi`` (150: an A4
-    page is then about 2.2 megapixels). One request may wait ``timeout_s``.
+    ``size`` is "4b" (default) or "0.8b": faster, but on real scans it sometimes
+    invented text (ADR-0031). Dates come out in the order shown on the page.
+    PDF pages are rendered at ``dpi`` (150: an A4 page is then about 2.2
+    megapixels). One request may wait ``timeout_s``.
     If the server cannot be reached or lacks the model, OCR stops for the rest
     of the document (``ocr.skipped``).
     """

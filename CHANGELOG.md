@@ -8,9 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `dhad.ocr.nuqta()`: OCR with Nuqta-Arabic-OCR (Apache-2.0) served by Ollama on
-  your machine; reads Arabic-Indic digits far better than Tesseract, and is much
-  slower. No new dependency; dhad never downloads the model. Also
+- `dhad.ocr.nuqta()`: OCR with Nuqta-Arabic-OCR 4B (Apache-2.0; `"0.8b"` for speed)
+  served by Ollama on your machine; reads Arabic-Indic digits far better than
+  Tesseract, and is much slower. A reply that loops on one phrase fails the page. No new dependency; dhad never downloads the model. Also
   `dhad.ocr.OllamaOcr` for other Ollama vision models. See `docs/ocr.md`.
 - `bench/ocr/`: synthetic legal-style scans written for dhad and a script that
   measures OCR error rate and digit accuracy.

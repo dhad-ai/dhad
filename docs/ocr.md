@@ -52,18 +52,18 @@ accurately than Tesseract, and it is far slower (DECISIONS.md, ADR-0031).
 ```python
 import dhad
 
-doc = dhad.load("scan.pdf", ocr=dhad.ocr.nuqta())  # "0.8b" (default) or nuqta("4b")
+doc = dhad.load("scan.pdf", ocr=dhad.ocr.nuqta())  # 4B; nuqta("0.8b") is faster
 ```
 
 Once, before the first use:
 
 ```
-ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
+ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-4B-GGUF:Q4_K_M
 ```
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `size` | `"0.8b"` | `"0.8b"` or `"4b"` (560 MB and 2.9 GB at 4-bit, per the Nuqta README; dhad has measured only the 0.8B) |
+| `size` | `"4b"` | `"4b"` (2.9 GB at 4-bit) or `"0.8b"` (560 MB; faster, but on real scans it sometimes invented text) |
 | `url` | `http://127.0.0.1:11434` | the Ollama server |
 | `dpi` | `150` | resolution PDF pages are rendered at (an A4 page is then about 2.2 megapixels) |
 | `timeout_s` | `600` | how long one request may wait for the server |
@@ -72,6 +72,11 @@ ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
   library, and never downloads the model itself.
 * Pages go only to `url`, never through a proxy. Each page sent is logged on
   the `dhad` logger (DEBUG on this machine, WARNING if `url` is another one).
+* **Speed** (ADR-0031): with a GPU (a T4), a few seconds to about 20 s per
+  page; on a CPU only, 4B took several minutes per page and 0.8B about a
+  minute. Use it for the pages where accuracy matters, or with a GPU.
+* **Dates** come out in the order the page shows them; dhad does not reorder
+  them.
 * **Time:** this provider runs in your process, so `page_timeout_s` does not
   apply to it; `max_total_s` (600 s by default) is checked between pages. A
   vision model takes far longer per page than Tesseract, so raise

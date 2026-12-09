@@ -94,7 +94,7 @@ def test_recognize_pixels_sends_png_and_returns_text(ollama: FakeOllama) -> None
     assert result.confidence is None
     (request,) = ollama.requests
     assert request["path"] == "/api/generate"
-    assert request["model"] == NUQTA_MODELS["0.8b"]
+    assert request["model"] == NUQTA_MODELS["4b"]
     assert request["prompt"] == NUQTA_PROMPT
     assert request["stream"] is False
     assert request["think"] is False
@@ -103,11 +103,11 @@ def test_recognize_pixels_sends_png_and_returns_text(ollama: FakeOllama) -> None
 
 
 def test_recognize_path_sends_file_bytes(ollama: FakeOllama) -> None:
-    ocr = dhad.ocr.nuqta("4b", url=ollama.url + "/")
+    ocr = dhad.ocr.nuqta("0.8b", url=ollama.url + "/")
     ocr.recognize(dhad.ocr.OcrImage(path=str(FIXTURE), dpi=0))
     (request,) = ollama.requests
     assert request["path"] == "/api/generate"
-    assert request["model"] == NUQTA_MODELS["4b"]
+    assert request["model"] == NUQTA_MODELS["0.8b"]
     assert base64.b64decode(request["images"][0]) == FIXTURE.read_bytes()
 
 
@@ -243,7 +243,7 @@ def test_png_gray_rejects_short_pixels() -> None:
 
 def test_dpi_is_150_by_default() -> None:
     assert dhad.ocr.nuqta().dpi == 150
-    assert dhad.ocr.nuqta().name == "ollama:" + NUQTA_MODELS["0.8b"]
+    assert dhad.ocr.nuqta().name == "ollama:" + NUQTA_MODELS["4b"]
 
 
 def test_a_looping_reply_fails_the_page(ollama: FakeOllama) -> None:

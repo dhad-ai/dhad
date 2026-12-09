@@ -122,12 +122,23 @@ Goal: better text from real scans (legal and government documents), measured bef
 - [x] Fresh reviewer: no blockers; should-fix items fixed
 - [x] Maintainer approved: version 0.1.0a1, the API added in Phases 5/5b, the lam-alef behaviour change, keeping `dhad[ocr]` with libjbig (GPL-2.0-or-later) in the tesserocr Linux wheels documented in docs/THIRD_PARTY.md
 - [x] Published: TestPyPI -> smoke test on 3 OS -> PyPI (maintainer approved the pypi environment); verified with a clean install from PyPI; GitHub pre-release created
-- [ ] Maintainer to decide: post-release direction (number/date integrity checks; benchmark against related tools on real documents)
+- [x] Post-release direction: benchmark first, then a number/date integrity check if the benchmark shows the need (ADR-0032)
 
-## Phase 6: integrations and CLI
+## Phase 6: benchmark (moved before integrations, ADR-0032)
+
+Plan. One command, `python bench/run.py`, writes every number with the dataset, versions and date next to it.
+- [ ] (d) Dataset: real Arabic government, legal and financial documents with an open license (source URL, license, sha256 in corpus/MANIFEST.yaml); candidates proposed to the maintainer, who approves each source
+- [ ] (t) Ground truth: page text verified by the maintainer (never generated from dhad's output); questions with known answer pages for retrieval
+- [ ] (m1) Extraction: CER and word error rate of the page text per tool (dhad.load, plain pypdfium2, related tools run in their own environment with pinned versions)
+- [ ] (m2) Numbers, dates and amounts reproduced exactly (share of the ground truth's numbers found intact)
+- [ ] (m3) Retrieval: recall@k for the questions, BM25 (pure Python, no model download) with and without dhad's normalization and chunking
+- [ ] (m4) Cost: seconds per page and peak memory
+- [ ] (r) docs/BENCHMARK.md: results, method, limitations; related tools credited, never disparaged; fresh review; maintainer sign-off
+
+## Phase 6b: number and date integrity check (only if Phase 6 shows the need)
 - [ ] not started
 
-## Phase 7: benchmark
+## Phase 7: integrations and CLI
 - [ ] not started
 
 ## Phase 8: docs, demo, community files

@@ -21,3 +21,4 @@ Ideas that came up outside the current phase. Not commitments.
 - **MinerU adapter** (maintainer decision, ADR-0029): an optional OCR provider for users who install MinerU, forcing telemetry off and local parsing (or refusing). Planned with the Phase 6 integrations.
 
 - **Memory cap for the worker process** (from the Phase 5 review): `RLIMIT_AS` on POSIX, a job object on Windows, so a PDF whose embedded images are huge cannot exhaust memory while rendering or reading.
+- **Arabic document intelligence** (from an outside review, 2026-12-10): tables in government documents, bilingual Arabic/English layout, provenance of every value. Large; only after the benchmark shows where dhad helps (ADR-0032).

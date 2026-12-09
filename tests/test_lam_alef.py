@@ -84,10 +84,10 @@ def test_runs_after_every_step_that_deletes_or_unifies_letters() -> None:
     "text",
     [
         "اـأل",  # alef, tatweel, alef-hamza, lam
-        "ا‎أل",  # alef, LRM, alef-hamza, lam
-        "ا‫‬أل",  # alef, RLE, PDF, alef-hamza, lam
+        "ا\u200eأل",  # alef, LRM, alef-hamza, lam
+        "ا\u202b\u202cأل",  # alef, RLE, PDF, alef-hamza, lam
         "إأل",  # unify_alef makes alef, alef, lam
-        "اَأل",  # alef, fatha, alef-hamza, lam
+        "ا\u064eأل",  # alef, fatha, alef-hamza, lam
     ],
 )
 def test_found_by_review_is_idempotent(profile: str, text: str) -> None:

@@ -21,18 +21,17 @@ def test_profiles_listing() -> None:
     assert listed["quran-safe"] == ("strip_bidi_controls",)
     assert listed["display"] == (
         "map_presentation_forms",
-        "fix_lam_alef_order",
         "strip_stray_bidi_controls",
+        "fix_lam_alef_order",
     )
     assert listed["embedding"] == (
         "map_presentation_forms",
-        "fix_lam_alef_order",
         "strip_tatweel",
         "strip_bidi_controls",
+        "fix_lam_alef_order",
     )
     assert listed["search"] == (
         "map_presentation_forms",
-        "fix_lam_alef_order",
         "strip_tatweel",
         "strip_harakat",
         "strip_quranic_recitation_marks",
@@ -40,6 +39,7 @@ def test_profiles_listing() -> None:
         "strip_bidi_controls",
         "unify_alef",
         "digits_to_ascii",
+        "fix_lam_alef_order",
     )
 
 

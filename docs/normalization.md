@@ -28,9 +28,9 @@ mixing them silently hurts retrieval.
 | Profile | Steps (in order) | Use it for |
 |---|---|---|
 | `quran-safe` | `strip_bidi_controls` | Quranic or other text where no letter or mark may change. |
-| `display` | `map_presentation_forms`, `fix_lam_alef_order`, `strip_stray_bidi_controls` | Text shown to people. Nothing lossy. |
-| `embedding` | `map_presentation_forms`, `fix_lam_alef_order`, `strip_tatweel`, `strip_bidi_controls` | Text sent to an embedding model. Light: models were trained on natural text. |
-| `search` | `map_presentation_forms`, `fix_lam_alef_order`, `strip_tatweel`, `strip_harakat`, `strip_quranic_recitation_marks`, `strip_quranic_pause_marks`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
+| `display` | `map_presentation_forms`, `strip_stray_bidi_controls`, `fix_lam_alef_order` | Text shown to people. Nothing lossy. |
+| `embedding` | `map_presentation_forms`, `strip_tatweel`, `strip_bidi_controls`, `fix_lam_alef_order` | Text sent to an embedding model. Light: models were trained on natural text. |
+| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_quranic_recitation_marks`, `strip_quranic_pause_marks`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii`, `fix_lam_alef_order` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
 
 `teh_marbuta_to_heh` and `alef_maqsura_to_yeh` are available but **off in every
 profile**; turn them on with `enable=[...]` if you need them.
@@ -44,7 +44,7 @@ same result.
 | Step | Lossy | What it does |
 |---|---|---|
 | `map_presentation_forms` | no* | Maps Arabic presentation forms (U+FB50–FDFF, U+FE70–FEFF), which PDFs often contain instead of real letters, to base letters. Uses an explicit table generated from the Unicode Character Database 18.0.0: 712 code points. A lam-alef ligature becomes two letters, lam then alef. |
-| `fix_lam_alef_order` | no | Restores lam-alef ligatures that PDF producers (seen in Word and macOS output) store alef-first: an alef, then another alef form, then lam, at the start of a word (after an optional one-letter prefix `و ف ب ك ل`), becomes alef, lam, alef form: `اإلصدار` → `الإصدار`, `واألوامر` → `والأوامر`. That sequence never starts a correct Arabic word (maintainer's ruling, ADR-0024). It is not applied inside words, because text layers that lose spaces glue words together (`ذهباإلى`). |
+| `fix_lam_alef_order` | no | Restores lam-alef ligatures that PDF producers (seen in Word and macOS output) store alef-first: an alef, then another alef form, then lam, at the start of a word (after an optional one-letter prefix `و ف ب ك`; not `ل`, because li- before al- is written `للـ` with no alef, so `لاإله` is the negation `لا` glued to the next word and is kept), becomes alef, lam, alef form: `اإلصدار` → `الإصدار`, `واألوامر` → `والأوامر`. That sequence never starts a correct Arabic word (maintainer's ruling, ADR-0024). It is not applied inside words, because text layers that lose spaces glue words together (`ذهباإلى`). It runs **last** in every profile, after the steps that delete or unify letters (tatweel, marks, alef forms), so that their output is repaired too and `normalize` stays idempotent. |
 | `strip_tatweel` | no* | Removes tatweel (kashida) U+0640, a purely visual elongation: `مــحمد` → `محمد`. |
 | `strip_harakat` | **yes** | Removes the harakat U+064B–0652 (fathatan, dammatan, kasratan, fatha, damma, kasra, shadda, sukun) and superscript alef U+0670: `مُحَمَّد` → `محمد`, `هٰذا` → `هذا`. |
 | `strip_quranic_recitation_marks` | **yes** | Removes 16 Uthmani recitation marks attached to letters: Uthmani sukun U+06E1, open tanween U+08F0–08F2, small madd letters U+06E5–06E7 and U+08F3, small high madda U+06E4, the silent-letter zeros U+06DF/06E0, the iqlab meem U+06E2/06ED, small seen U+06DC/06E3 and small high noon U+06E8. Lets Uthmani text match plain spelling in search. |

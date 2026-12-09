@@ -36,9 +36,9 @@ def test_documented_explain_example() -> None:
     report = dhad.explain("مـد", "embedding")
     assert [(c.step, c.changed) for c in report] == [
         ("map_presentation_forms", False),
-        ("fix_lam_alef_order", False),
         ("strip_tatweel", True),
         ("strip_bidi_controls", False),
+        ("fix_lam_alef_order", False),
     ]
 
 

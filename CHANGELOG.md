@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `dhad.ocr.nuqta()`: OCR with Nuqta-Arabic-OCR (Apache-2.0) served by Ollama on
+  your machine; reads Arabic-Indic digits far better than Tesseract, and is much
+  slower. No new dependency; dhad never downloads the model. Also
+  `dhad.ocr.OllamaOcr` for other Ollama vision models. See `docs/ocr.md`.
+- `bench/ocr/`: synthetic legal-style scans written for dhad and a script that
+  measures OCR error rate and digit accuracy.
 - OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())` recognizes PDF pages without a
   usable text layer and image files, with Tesseract (new `dhad[ocr]` extra). The
   Arabic model is downloaded only with `allow_download=True` (pinned, SHA-256

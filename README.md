@@ -57,7 +57,8 @@ Each page says whether its text can be trusted, and why. See
 [docs/load.md](docs/load.md), including what it does not do yet. Scanned pages
 and images can be recognized with OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())`
 (`pip install "dhad[ocr]"`; the Arabic model is downloaded only if you pass
-`allow_download=True`). See [docs/ocr.md](docs/ocr.md).
+`allow_download=True`). Where digits and dates matter, `dhad.ocr.nuqta()` uses
+Nuqta-Arabic-OCR through Ollama: more accurate, much slower. See [docs/ocr.md](docs/ocr.md).
 
 ## Repair reversed Arabic (in the next release)
 

@@ -39,6 +39,44 @@ platform. Without it, a missing model raises `ProviderError`. You can also pass
 `tessdata=` a folder you manage yourself (needed for languages other than
 `ara`).
 
+## A more accurate provider: Nuqta through Ollama
+
+Tesseract misreads many Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩), even on clean
+pages, so dates and decree numbers come out wrong. `dhad.ocr.nuqta()` sends
+each page to [Nuqta-Arabic-OCR](https://github.com/SalahAlHaismawi/nuqta-ocr)
+(Apache-2.0), a vision model served by [Ollama](https://ollama.com) on your
+machine. On dhad's measurement pages it read the text and the digits far more
+accurately than Tesseract, and it is far slower (DECISIONS.md, ADR-0031).
+
+<!-- skip: needs Ollama and the model -->
+```python
+import dhad
+
+doc = dhad.load("scan.pdf", ocr=dhad.ocr.nuqta())  # "0.8b" (default) or nuqta("4b")
+```
+
+Once, before the first use:
+
+```
+ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
+```
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `size` | `"0.8b"` | `"0.8b"` (about 560 MB, runs on a CPU) or `"4b"` (about 2.9 GB, more accurate, wants a GPU) |
+| `url` | `http://127.0.0.1:11434` | the Ollama server |
+| `dpi` | `150` | resolution PDF pages are rendered at (an A4 page is then about the size the model was trained on) |
+| `timeout_s` | `600` | how long one page may take |
+
+* dhad adds no dependency for this: it talks to Ollama with the standard
+  library, and never downloads the model itself.
+* Pages go only to `url`. dhad logs where they go, with a warning if `url` is
+  not this machine.
+* The model reports no confidence, so these pages never get
+  `ocr.low_confidence`. Like any OCR, check numbers that matter.
+* Pass `ocr=dhad.ocr.OllamaOcr(model=..., prompt=...)` to use another model
+  served by Ollama.
+
 ## What an OCR'd page looks like
 
 * `page.source` is `"ocr"`.
@@ -98,9 +136,10 @@ gets `ocr.failed` on that page only.
 
 ## What OCR in dhad does not do
 
-* **Latin words and digits** inside Arabic lines are Tesseract's weak spot:
-  Latin words can come out as digits, and on real scans dates and numbers were
-  often misread. Check numbers in OCR'd text before relying on them.
+* **Arabic-Indic digits and Latin words** are Tesseract's weak spot: most
+  Arabic-Indic digits were misread even on clean pages, and Latin words can come
+  out as digits. Use `dhad.ocr.nuqta()` where numbers matter, and check numbers
+  in OCR'd text before relying on them.
 * **Stamps, logos and signatures** produce noise characters.
 * No layout analysis: multi-column pages and tables are read as Tesseract
   segments them.

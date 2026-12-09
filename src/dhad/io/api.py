@@ -84,14 +84,15 @@ def load(
             raise TypeError("ocr must have a name and recognize(image), e.g. dhad.ocr.tesseract()")
         _dpi(ocr)  # check it before reading anything
     limits = limits or DEFAULT_LIMITS
-    file = Path(path).resolve()
-    if not file.is_file():
+    # os.path.isfile never raises (a too-long name is an OSError for Path on POSIX).
+    if not os.path.isfile(path):  # noqa: PTH113  (see above)
         if isinstance(path, str) and ("\n" in path or len(path) > 4096):
             raise InputError(
                 "load() reads a file, and this looks like text: pass the text directly to "
                 "dhad.normalize(), dhad.fix_order() or dhad.chunk()"
             )
-        raise InputError(f"no such file: {file.name}")
+        raise InputError(f"no such file: {Path(path).name[:200]}")
+    file = Path(path).resolve()
     size = file.stat().st_size
     if size > limits.max_file_bytes:
         raise ResourceLimitError(

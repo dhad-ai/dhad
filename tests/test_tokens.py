@@ -140,6 +140,21 @@ def test_hugging_face_tokenizer_objects_are_wrapped(tmp_path: Path) -> None:
     assert counter(tok).count("كتب علم") == 2
 
 
+def test_truncation_and_padding_do_not_change_counts(tmp_path: Path) -> None:
+    # A tokenizer.json saved from a model often has truncation or padding on:
+    # counting must see every token, and the user's object must be left alone.
+    from tokenizers import Tokenizer
+
+    path = tiny_hf(tmp_path)
+    tok = Tokenizer.from_file(str(path))
+    tok.enable_truncation(max_length=2)
+    tok.enable_padding(length=8)
+    tok.save(str(path))
+    assert counter(tok).count("كتب علم كتب علم كتب") == 5
+    assert counter(path).count("كتب علم كتب علم كتب") == 5
+    assert tok.truncation is not None and tok.padding is not None
+
+
 def test_hugging_face_model_is_not_downloaded_by_default() -> None:
     with pytest.raises(TokenizerError, match="allow_download=True"):
         counter("hf:dhad-ai/no-such-model-for-tests")

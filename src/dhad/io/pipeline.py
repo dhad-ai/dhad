@@ -20,7 +20,7 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dhad.errors import OrderRepairWarning
+from dhad.errors import OrderRepairError, OrderRepairWarning
 from dhad.io.geometry import Glyph, rebuild_lines
 from dhad.io.verdict import judge
 from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
@@ -73,6 +73,17 @@ def _repair(text: str, kind: str) -> tuple[str, int]:
     return fixed, kept
 
 
+def _bidi_controls_issue(d: OrderDiagnosis) -> Issue:
+    return Issue(
+        code="order.bidi_controls",
+        message=f"text looks like {d.kind.replace('_', ' ')} order but contains explicit bidi "
+        "embedding or isolate characters, so it was kept as extracted; remove them "
+        "(dhad.normalize(text, 'quran-safe')) and call dhad.fix_order",
+        severity="warning",
+        detail=(("kind", d.kind), ("confidence", d.confidence)),
+    )
+
+
 def _spaces_issue(raw: RawPage) -> Issue:
     return Issue(
         code="text.spaces_inserted",
@@ -106,7 +117,12 @@ def _order_page(
     if not repair_order:
         return text, "text-layer", []
     if chosen is not None and chosen.kind in _REPAIRABLE:
-        fixed, kept = _repair(text, chosen.kind)
+        try:
+            fixed, kept = _repair(text, chosen.kind)
+        except OrderRepairError:
+            # Explicit bidi embeddings/isolates: outside the UAX #9 subset dhad
+            # implements. Keep the page as extracted rather than abort load().
+            return text, "text-layer", [_bidi_controls_issue(chosen)]
         issues = []
         if fixed != text:
             issues.append(
@@ -218,6 +234,9 @@ def build_pages(
             text, source, issues = raw.stored_text, "text-layer", []
         if plain:
             source = "plain"
+            # Text files are almost always saved in logical order: act on a
+            # confident reversal, but a short file is not worth a warning.
+            issues = [i for i in issues if i.code != "order.uncertain"]
         verdict: Verdict
         verdict, verdict_issues = judge(text, raw.image_count, raw.map_errors)
         issues.extend(verdict_issues)

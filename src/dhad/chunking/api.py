@@ -32,16 +32,29 @@ from dhad.types import Chunk, Document
 
 __all__ = ["chunk"]
 
-_HEADING = re.compile(r" {0,3}#{1,6}[ \t]+(\S.*?)[ \t#]*")
+# The closing "#"s and spaces are stripped in _heading(): a lazy group followed
+# by [ \t#]* here would take quadratic time on a long line.
+_HEADING = re.compile(r" {0,3}#{1,6}[ \t]+(\S.*)")
 _FENCE = re.compile(r" {0,3}(```|~~~)")
 _CLOSERS = "»\"')\\]”’"
 _LEVELS = (
-    re.compile(rf"[.!?؟۔…]+[{_CLOSERS}]*(?=\s)"),  # sentence ends
+    # The lookbehind starts a match only at the beginning of a run of stops:
+    # without it a long run with no space after it takes quadratic time.
+    re.compile(rf"(?<![.!?؟۔…])[.!?؟۔…]+[{_CLOSERS}]*(?=\s)"),  # sentence ends
     re.compile(rf"[؛;][{_CLOSERS}]*(?=\s)"),  # Arabic and Latin semicolons
     re.compile(rf"[،,][{_CLOSERS}]*(?=\s)"),  # Arabic and Latin commas
 )
 _WORD = re.compile(r"\S+")
 PAGE_SEPARATOR = "\n\n"
+
+
+def _heading(line: str) -> str | None:
+    """The title of an ATX heading line, without its closing sequence, or None."""
+    m = _HEADING.fullmatch(line)
+    if m is None:
+        return None
+    title: str = m.group(1)
+    return title.rstrip(" \t#") or title[0]
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,12 +90,12 @@ def _blocks(text: str) -> Iterator[tuple[int, int, str | None]]:
         bare = line.rstrip("\r\n")
         if _FENCE.match(bare):
             in_fence = not in_fence
-        heading = None if in_fence else _HEADING.fullmatch(bare)
+        heading = None if in_fence else _heading(bare)
         if not bare.strip() or heading:
             yield from paragraph()
             para_start = None
             if heading and (span := _trim(text, start, end)):
-                yield (*span, heading.group(1))
+                yield (*span, heading)
             continue
         if para_start is None:
             para_start = start

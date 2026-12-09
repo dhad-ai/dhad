@@ -6,14 +6,24 @@ Normalize (docs/normalization.md), repair order (docs/order.md), load files
 
 from __future__ import annotations
 
-from dhad import tokens
+from dhad import ocr, tokens
 from dhad._version import __version__
 from dhad.chunking import chunk
 from dhad.errors import (
     DhadError,
+    DhadWarning,
     FallbackTokenizerWarning,
+    InputError,
+    MissingExtraError,
     NormalizationMismatchWarning,
+    OrderRepairError,
+    OrderRepairWarning,
     ProfileError,
+    ProviderError,
+    ProviderUnavailableError,
+    ResourceLimitError,
+    TokenizerError,
+    UnsupportedFormatError,
 )
 from dhad.io.api import load
 from dhad.io.limits import Limits
@@ -29,19 +39,29 @@ __all__ = [
     "Change",
     "Chunk",
     "DhadError",
+    "DhadWarning",
     "Document",
     "FallbackTokenizerWarning",
+    "InputError",
     "Issue",
     "Limits",
     "Manifest",
     "Mismatch",
+    "MissingExtraError",
     "NormalizationMismatchWarning",
     "OrderDiagnosis",
+    "OrderRepairError",
+    "OrderRepairWarning",
     "Page",
     "ProfileError",
+    "ProviderError",
+    "ProviderUnavailableError",
+    "ResourceLimitError",
     "StepChange",
     "StepInfo",
     "TokenCounter",
+    "TokenizerError",
+    "UnsupportedFormatError",
     "__version__",
     "chunk",
     "diagnose_order",
@@ -49,6 +69,7 @@ __all__ = [
     "fix_order",
     "load",
     "normalize",
+    "ocr",
     "profiles",
     "steps",
     "tokens",

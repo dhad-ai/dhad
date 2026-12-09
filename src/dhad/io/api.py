@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -20,6 +21,8 @@ from dhad.io.limits import DEFAULT_LIMITS, Limits
 from dhad.io.pipeline import GlyphSource, RawPage, build_pages, ocr_failed, ocr_page
 from dhad.ocr.base import OcrImage, OcrProvider
 from dhad.types import Document, Issue, Page
+
+log = logging.getLogger("dhad")
 
 __all__ = ["load"]
 
@@ -81,6 +84,11 @@ def load(
     limits = limits or DEFAULT_LIMITS
     file = Path(path).resolve()
     if not file.is_file():
+        if isinstance(path, str) and ("\n" in path or len(path) > 260):
+            raise InputError(
+                "load() reads a file, and this looks like text: pass the text directly to "
+                "dhad.normalize(), dhad.fix_order() or dhad.chunk()"
+            )
         raise InputError(f"no such file: {file.name}")
     size = file.stat().st_size
     if size > limits.max_file_bytes:
@@ -95,13 +103,26 @@ def load(
         steps = {"repair_order": repair_order, "restore_spaces": restore_spaces}
         pages = _load_pdf(file, password, limits, isolate, steps, ocr)
     elif suffix in TEXT_SUFFIXES:
-        pages = build_pages(_read_text(file), repair_order=repair_order, plain=True)
+        raws = _read_text(file)
+        _check_pages(file, len(raws), limits)
+        raws = [_cap(raw, limits.max_chars_per_page) for raw in raws]
+        pages = build_pages(raws, repair_order=repair_order, plain=True)
     elif suffix in IMAGE_SUFFIXES:
         pages = [_image_page(file, limits, isolate, ocr, repair_order)]
     else:
         raise UnsupportedFormatError(
             f"{file.name}: unsupported file type {suffix or '(none)'}; "
-            "dhad reads .pdf, .txt and .md files"
+            "dhad reads PDF, UTF-8 text (.txt, .md) and images (with ocr=)"
+        )
+    left_out = sum(p.verdict == "needs_ocr" for p in pages)
+    if left_out:
+        hint = "; pass ocr=dhad.ocr.tesseract() to recognize them" if ocr is None else ""
+        log.warning(
+            "%s: %d of %d pages need OCR and are left out of doc.text (see doc.pages)%s",
+            file.name,
+            left_out,
+            len(pages),
+            hint,
         )
     return Document(pages=tuple(pages), source=file.name, language=language)
 
@@ -110,13 +131,23 @@ def _read_text(file: Path) -> list[RawPage]:
     try:
         text = file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise InputError(f"{file.name} is not valid UTF-8 text: {exc.reason}") from exc
+        raise InputError(
+            f"{file.name} is not valid UTF-8 text: {exc.reason}. If it is Arabic saved as "
+            "Windows-1256 (ANSI), convert it first, e.g. "
+            "Path(out).write_text(Path(src).read_text(encoding='cp1256'), encoding='utf-8')"
+        ) from exc
     chunks = text.replace("\r\n", "\n").replace("\r", "\n").split("\f")
     while len(chunks) > 1 and not chunks[-1].strip():
         chunks.pop()  # a trailing form feed does not start a page
     return [
         RawPage(number=n, stored_text=chunk.strip("\n")) for n, chunk in enumerate(chunks, start=1)
     ]
+
+
+def _cap(raw: RawPage, max_chars: int) -> RawPage:
+    if len(raw.stored_text) <= max_chars:
+        return raw
+    return RawPage(number=raw.number, stored_text="", too_large=len(raw.stored_text))
 
 
 def _raw_from(number: int, data: dict[str, Any]) -> RawPage:

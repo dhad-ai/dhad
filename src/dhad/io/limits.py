@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 __all__ = ["DEFAULT_LIMITS", "Limits"]
@@ -47,8 +48,10 @@ class Limits:
             self.max_total_s,
             self.max_ocr_pixels,
         )
-        if any(v <= 0 for v in values):
-            raise ValueError("limits must be positive")
+        if any(isinstance(v, bool) or not isinstance(v, int | float) for v in values):
+            raise ValueError("limits must be numbers")
+        if any(not math.isfinite(v) or v <= 0 for v in values):
+            raise ValueError("limits must be positive and finite")
 
 
 DEFAULT_LIMITS = Limits()

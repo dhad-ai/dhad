@@ -77,6 +77,9 @@ class Manifest:
     dhad_version: str = field(init=False)
 
     def __post_init__(self) -> None:
+        for label, names in (("enable", self.enable), ("disable", self.disable)):
+            if isinstance(names, str):
+                raise TypeError(f"{label} must be a list of step names, not a str: [{names!r}]")
         object.__setattr__(self, "enable", tuple(self.enable))
         object.__setattr__(self, "disable", tuple(self.disable))
         _check_budget(self.max_tokens, self.overlap, ValueError)

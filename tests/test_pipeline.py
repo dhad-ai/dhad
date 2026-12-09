@@ -232,3 +232,15 @@ def test_a_page_whose_repair_changes_nothing_is_not_repaired(
     assert p.verdict == "ok"
     assert "order.repaired" not in issue_codes(p)
     assert "order.lines_kept" in issue_codes(p)
+
+
+def test_explicit_bidi_controls_do_not_abort_the_document() -> None:
+    # One line with an explicit embedding (U+202B) cannot be repaired by the
+    # UAX #9 subset dhad implements; the page must still come back, unchanged.
+    visual = to_visual_text(LOGICAL).split("\n")
+    visual[0] = "\u202b" + visual[0] + "\u202c"
+    text = "\n".join(visual)
+    (p,) = build(page(text))
+    assert p.text == text
+    assert "order.bidi_controls" in issue_codes(p)
+    assert p.verdict != "repaired"

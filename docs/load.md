@@ -33,6 +33,35 @@ Every decision is explained in `page.issues`: each `Issue` has a stable `code`,
 a message, a severity and a `detail` with the measured values and the
 thresholds they were compared with.
 
+### Issue codes
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `order.repaired` | info | The text layer was reversed and was put back in logical order. |
+| `order.lines_kept` | warning | Some lines could not be repaired with certainty and were kept as extracted. |
+| `order.bidi_controls` | warning | The page looks reversed but contains explicit bidi embedding or isolate characters (U+202A–U+202E, U+2066–U+2069), which `fix_order` does not support; the page was kept as extracted. Remove them with `dhad.normalize(text, "quran-safe")`, then call `dhad.fix_order`. |
+| `order.rebuilt_from_positions` | warning | Lines were rebuilt from glyph positions (experimental). |
+| `order.uncertain` | warning | The order could not be determined; the text was kept as extracted. |
+| `text.spaces_inserted` | info | Lost word spaces were restored from glyph positions. |
+| `text.garbled_lines` | warning | Some lines are unreadable (replacement, unmapped or mis-decoded characters). |
+| `text.unicode_map_errors` | warning | The extractor could not map many glyphs to characters. |
+| `page.no_text_layer` | warning | The page has images but no text layer: it needs OCR. |
+| `page.mostly_image` | warning | The page is mostly image with very little text. |
+| `page.image` | info | The file is an image. |
+| `page.too_large` | error | The page has more characters than `max_chars_per_page` and was not read. |
+| `page.timeout` | error | Reading the page took longer than `page_timeout_s`. |
+| `page.skipped` | error | The page was not read because a document limit was reached. |
+| `page.error` | error | The reader failed on this page. |
+| `ocr.applied` | info | The text was recognized with the OCR provider named in the message. |
+| `ocr.low_confidence` | warning | The OCR engine was unsure of this page. |
+| `ocr.no_text` | warning | OCR found no text. |
+| `ocr.not_available` | warning | An image file was loaded without `ocr=`. |
+| `ocr.failed` | error | The OCR provider failed on this page. |
+| `ocr.timeout` | error | Rendering or recognizing the page took longer than the limit. |
+| `ocr.too_large` | error | The page or image is too large to render for OCR. |
+| `ocr.unsupported_image` | error | The image format or header could not be read. |
+| `ocr.skipped` | error | OCR stopped earlier in the document (a limit was reached or the provider is unavailable). |
+
 ### Thresholds
 
 Defined in `dhad/io/verdict.py`. They are starting points, to be calibrated on
@@ -120,12 +149,12 @@ dhad.load(path, limits=dhad.Limits(max_file_bytes=200 * 2**20, max_pages=5000, p
 | Limit | Default | When exceeded |
 |---|---|---|
 | `max_file_bytes` | 100 MiB | `ResourceLimitError` before the file is opened |
-| `max_pages` | 2000 | `ResourceLimitError` after the PDF is opened, before any page is read |
+| `max_pages` | 2000 | `ResourceLimitError` after the PDF is opened (or the text file split at form feeds), before any page is read |
 | `max_chars_per_page` | 100,000 | the page is skipped: verdict `needs_ocr`, issue `page.too_large` (error) |
 | `page_timeout_s` | 30 s | the page is skipped: verdict `needs_ocr`, issue `page.timeout` (error); reading continues with a fresh worker |
 | `max_consecutive_timeouts` | 3 | after this many timeouts in a row, the remaining pages are skipped (issue `page.skipped`) |
 | `max_ocr_pixels` | 50,000,000 | a page is rendered for OCR at a lower resolution; an image file declaring more is not read (issue `ocr.too_large`) |
-| `max_total_s` | 600 s | the remaining pages are skipped (issue `page.skipped`); the time is shared by reading the text layers and, for pages that need it, the glyph positions. With `isolate=True`, opening the file, each page's time limit and each worker restart are cut to the time left, so the overrun is a few seconds; with `isolate=False` a slow page can overrun it |
+| `max_total_s` | 600 s | PDFs and OCR: the remaining pages are skipped (issue `page.skipped`); the time is shared by reading the text layers and, for pages that need it, the glyph positions. With `isolate=True`, opening the file, each page's time limit and each worker restart are cut to the time left, so the overrun is a few seconds; with `isolate=False` a slow page can overrun it |
 
 By default (`isolate=True`) PDF pages are read in a separate Python process
 (this interpreter, started with `-c` code that removes the working directory
@@ -135,6 +164,10 @@ the reader is reported as `page.error`, not as a timeout. No
 `if __name__ == "__main__"` guard is needed. With `isolate=False` pages are read
 in your process (faster for many small files), the page time limit is not
 enforced (`max_total_s` is still checked between pages), and a crash of the PDF library would affect your program.
+
+Text files are read in your process; `max_file_bytes`, `max_pages` and
+`max_chars_per_page` apply to them. Limit values must be positive, finite
+numbers.
 
 dhad makes no network calls while loading and does not run scripts embedded in
 documents. Parsing itself is done by PDFium (through pypdfium2); isolation

@@ -468,3 +468,14 @@ def test_a_provider_dpi_is_checked_before_loading(dpi: object) -> None:
 def test_ocr_must_be_a_provider() -> None:
     with pytest.raises(TypeError, match="recognize"):
         dhad.load(FIXTURE, ocr="tesseract")  # type: ignore[arg-type]
+
+
+def test_ocr_output_with_bidi_isolates_is_kept() -> None:
+    from test_order import HARD_PARAGRAPH
+
+    visual = to_visual_text(HARD_PARAGRAPH.rstrip("\n")).split("\n")
+    visual[0] = "\u2067" + visual[0] + "\u2069"
+    text = "\n".join(visual)
+    page = ocr_page(needs_ocr_page(), text=text, confidence=90.0, provider="fake", dpi=300)
+    assert page.text == text
+    assert "order.bidi_controls" in {i.code for i in page.issues}

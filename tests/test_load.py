@@ -91,6 +91,77 @@ def test_file_size_limit(tmp_path: Path) -> None:
         dhad.load(f, limits=dhad.Limits(max_file_bytes=1000))
 
 
+@pytest.mark.parametrize("text", ["مرحبا بكم", "السعر 100 ريال", "Hello مرحبا world 2024"])
+def test_short_text_file_has_no_order_warning(tmp_path: Path, text: str) -> None:
+    f = tmp_path / "short.txt"
+    f.write_text(text, encoding="utf-8")
+    (page,) = quiet_load(f).pages
+    assert page.text == text
+    assert page.issues == ()
+
+
+def test_text_file_page_limit(tmp_path: Path) -> None:
+    f = tmp_path / "many.txt"
+    f.write_text("a\fb\fc", encoding="utf-8")
+    with pytest.raises(ResourceLimitError, match="3 pages; the limit is 2"):
+        dhad.load(f, limits=dhad.Limits(max_pages=2))
+
+
+def test_text_file_chars_per_page_limit(tmp_path: Path) -> None:
+    f = tmp_path / "long.txt"
+    f.write_text("short\f" + "x" * 50, encoding="utf-8")
+    doc = quiet_load(f, limits=dhad.Limits(max_chars_per_page=20))
+    assert doc.pages[0].text == "short"
+    assert doc.pages[1].verdict == "needs_ocr"
+    assert doc.pages[1].text == ""
+    assert doc.pages[1].issues[0].code == "page.too_large"
+
+
+def test_non_utf8_error_says_how_to_convert(tmp_path: Path) -> None:
+    f = tmp_path / "cp1256.txt"
+    f.write_bytes("مرحبا".encode("cp1256"))
+    with pytest.raises(InputError, match="Windows-1256"):
+        dhad.load(f)
+
+
+def test_unsupported_type_lists_images(tmp_path: Path) -> None:
+    f = tmp_path / "data.xlsx"
+    f.write_bytes(b"PK")
+    with pytest.raises(UnsupportedFormatError, match="images"):
+        dhad.load(f)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"max_total_s": float("nan")}, {"page_timeout_s": float("inf")}, {"max_pages": True}],
+)
+def test_limits_reject_nan_inf_and_bool(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="limits"):
+        dhad.Limits(**kwargs)  # type: ignore[arg-type]
+
+
+def test_pages_left_out_of_text_are_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    f = tmp_path / "scan.png"
+    f.write_bytes(b"\x89PNG\r\n\x1a\n")
+    with caplog.at_level("WARNING", logger="dhad"):
+        dhad.load(f)
+    (record,) = caplog.records
+    assert "1 of 1 pages" in record.getMessage()
+    assert "ocr=" in record.getMessage()
+
+
+def test_nothing_is_logged_when_every_page_is_used(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    f = tmp_path / "a.txt"
+    f.write_text(LOGICAL, encoding="utf-8")
+    with caplog.at_level("DEBUG", logger="dhad"):
+        quiet_load(f)
+    assert caplog.records == []
+
+
 def test_image_needs_ocr(tmp_path: Path) -> None:
     f = tmp_path / "scan.png"
     f.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -383,3 +454,9 @@ def test_no_restart_when_no_time_is_left(tmp_path: Path, monkeypatch: pytest.Mon
         assert starts.read_text(encoding="utf-8") == "x"  # started once, not restarted
     finally:
         reader.close()
+
+
+def test_text_passed_instead_of_a_path_gets_a_hint() -> None:
+    with pytest.raises(InputError, match="normalize") as info:
+        dhad.load("line one\nline two " + "x" * 5000)
+    assert len(str(info.value)) < 400

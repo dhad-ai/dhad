@@ -226,3 +226,46 @@ def test_chunking_is_deterministic(text: str) -> None:
     assert dhad.chunk(text, tokenizer="chars", max_tokens=30) == dhad.chunk(
         text, tokenizer="chars", max_tokens=30
     )
+
+
+# ------------------------------------------------------------ linear-time patterns
+_OLD_HEADING = r" {0,3}#{1,6}[ \t]+(\S.*?)[ \t#]*"
+_OLD_STOPS = r"[.!?\u061f\u06d4\u2026]+[\u00bb\"')\]\u201d\u2019]*(?=\s)"
+_PIECES = st.lists(
+    st.sampled_from(["#", " ", "\t", "a", ".", "!", "\u061f", ")", "\u00bb", "\n", "x y"]),
+    max_size=30,
+).map("".join)
+
+
+@given(_PIECES)
+def test_heading_matches_the_previous_pattern(line: str) -> None:
+    import re
+
+    from dhad.chunking.api import _heading
+
+    old = re.fullmatch(_OLD_HEADING, line)
+    assert _heading(line) == (old.group(1) if old else None)
+
+
+@given(_PIECES)
+def test_sentence_stops_match_the_previous_pattern(text: str) -> None:
+    import re
+
+    from dhad.chunking.api import _LEVELS
+
+    assert [m.end() for m in _LEVELS[0].finditer(text)] == [
+        m.end() for m in re.finditer(_OLD_STOPS, text)
+    ]
+
+
+def test_long_runs_of_punctuation_are_fast() -> None:
+    import time
+
+    from dhad.chunking.api import _LEVELS, _heading
+
+    n = 200_000
+    t = time.perf_counter()
+    list(_LEVELS[0].finditer("." * n + "x"))
+    _heading("# a" + " " * n + "x")
+    dhad.chunk("." * n + "x " + "\u061f" * n, max_tokens=50, tokenizer="chars")
+    assert time.perf_counter() - t < 5.0

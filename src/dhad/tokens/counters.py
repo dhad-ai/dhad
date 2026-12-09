@@ -74,6 +74,19 @@ class _HuggingFaceCounter:
         return len(self.tokenizer.encode(text, add_special_tokens=False).ids)
 
 
+def _for_counting(tok: Any) -> Any:
+    """``tok`` without truncation or padding, which would change counts.
+
+    A copy is made if needed, so the caller's tokenizer is left as it was.
+    """
+    if getattr(tok, "truncation", None) is None and getattr(tok, "padding", None) is None:
+        return tok
+    copy = type(tok).from_str(tok.to_str())
+    copy.no_truncation()
+    copy.no_padding()
+    return copy
+
+
 def _missing(library: str) -> MissingExtraError:
     return MissingExtraError(
         f'{library} is needed for this tokenizer: pip install "dhad[tokens]" '
@@ -134,7 +147,7 @@ def _hugging_face_file(path: Path, name: str) -> TokenCounter:
     except ImportError as exc:
         raise _missing("tokenizers") from exc
     try:
-        return _HuggingFaceCounter(name, Tokenizer.from_file(str(path)))
+        return _HuggingFaceCounter(name, _for_counting(Tokenizer.from_file(str(path))))
     except Exception as exc:
         raise TokenizerError(f"could not read the tokenizer file {path.name}: {exc}") from exc
 
@@ -172,7 +185,7 @@ def _wrap_object(obj: Any) -> TokenCounter | None:
     if module.startswith("tiktoken") and hasattr(obj, "encode_ordinary"):
         return _TiktokenCounter(str(obj.name), obj)
     if module.startswith("tokenizers") and hasattr(obj, "encode"):
-        return _HuggingFaceCounter("huggingface-tokenizer", obj)
+        return _HuggingFaceCounter("huggingface-tokenizer", _for_counting(obj))
     if isinstance(obj, TokenCounter):
         return obj
     return None

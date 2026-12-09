@@ -144,3 +144,9 @@ def test_format_must_be_the_integer_one() -> None:
     data = {**dhad.Manifest(profile="search").to_dict(), "format": True}
     with pytest.raises(InputError):
         dhad.Manifest.from_dict(data)
+
+
+@pytest.mark.parametrize("field", ["enable", "disable"])
+def test_a_bare_string_is_not_split_into_letters(field: str) -> None:
+    with pytest.raises(TypeError, match="list of step names"):
+        dhad.Manifest(profile="search", **{field: "unify_alef"})  # type: ignore[arg-type]

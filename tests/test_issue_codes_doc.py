@@ -7,13 +7,16 @@ from pathlib import Path
 
 import pytest
 
+import dhad
+
 ROOT = Path(__file__).resolve().parent.parent
 _CODE = re.compile(r'code(?:: str)?\s*=\s*"([a-z_]+\.[a-z_]+)"')
 
 
 def emitted_codes() -> set[str]:
     codes: set[str] = set()
-    for path in (ROOT / "src" / "dhad").rglob("*.py"):
+    # The installed package, so this also works where src/ is absent (install tests).
+    for path in Path(dhad.__file__).parent.rglob("*.py"):
         codes |= set(_CODE.findall(path.read_text(encoding="utf-8")))
     return codes
 

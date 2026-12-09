@@ -2,10 +2,8 @@
 
 Arabic-correct text for AI pipelines. One line.
 
-> **Alpha (0.0.1a1).** The released version has text normalization only; repairing
-> reversed text, loading PDFs, chunking and token reports are in `main` for the
-> next release, together with OCR for scanned pages.
-> The API of `normalize()` and `explain()` is stable; everything else may change.
+> **Alpha (0.1.0a1).** The API of `normalize()` and `explain()` is stable;
+> everything else (loading, order repair, chunking, tokens, OCR) may still change.
 
 ## Install
 
@@ -13,7 +11,14 @@ Arabic-correct text for AI pipelines. One line.
 pip install dhad
 ```
 
-Pure Python, no dependencies, Python 3.10 or newer.
+The core is pure Python with no dependencies (Python 3.10 or newer). Optional
+extras add more:
+
+```sh
+pip install "dhad[pdf]"     # read PDFs (pypdfium2)
+pip install "dhad[tokens]"  # count tokens with tiktoken or Hugging Face tokenizers
+pip install "dhad[ocr]"     # OCR scanned pages with Tesseract (wheels include it)
+```
 
 ## Quickstart
 
@@ -45,7 +50,20 @@ strip_harakat 3
 unify_alef 1
 ```
 
-## Load PDFs (in the next release)
+## From a PDF to RAG chunks
+
+```python
+import dhad
+
+doc = dhad.load("report.pdf")            # pip install "dhad[pdf,tokens]"
+missing = [p.number for p in doc.pages if p.verdict == "needs_ocr"]  # scanned: see OCR below
+chunks = dhad.chunk(doc.normalized("embedding"), tokenizer="o200k_base",
+                    max_tokens=512, allow_download=True)  # downloads the encoding once
+rows = [{"text": c.text, "pages": c.pages, "heading": c.heading} for c in chunks]
+query = dhad.normalize("ما هي شروط الإعارة؟", "embedding")  # same profile as the index
+```
+
+## Load PDFs, text files and images
 
 ```python
 doc = dhad.load("report.pdf")   # pip install "dhad[pdf]"
@@ -53,14 +71,18 @@ for page in doc.pages:
     print(page.number, page.verdict)   # ok, repaired, needs_ocr, mixed or empty
 ```
 
-Each page says whether its text can be trusted, and why. See
-[docs/load.md](docs/load.md), including what it does not do yet. Scanned pages
-and images can be recognized with OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())`
-(`pip install "dhad[ocr]"`; the Arabic model is downloaded only if you pass
-`allow_download=True`). Where digits and dates matter, `dhad.ocr.nuqta()` uses
-Nuqta-Arabic-OCR through Ollama: more accurate, much slower. See [docs/ocr.md](docs/ocr.md).
+`load()` reads PDF, UTF-8 `.txt`/`.md` and image files. Each page says whether
+its text can be trusted, and why. See [docs/load.md](https://github.com/dhad-ai/dhad/blob/main/docs/load.md), including
+what it does not do yet. Scanned pages and images are left out unless you pass an
+OCR provider: `dhad.load(path, ocr=dhad.ocr.tesseract(allow_download=True))`
+(`pip install "dhad[ocr]"`; the 12.6 MB Arabic model is downloaded only with
+`allow_download=True`). Tesseract misreads many Arabic-Indic digits; where digits
+and dates matter, `dhad.ocr.nuqta()` uses Nuqta-Arabic-OCR through Ollama, which
+read them far better on dhad's test pages and is much slower
+([bench/ocr](https://github.com/dhad-ai/dhad/blob/main/bench/ocr), ADR-0031 in [DECISIONS.md](https://github.com/dhad-ai/dhad/blob/main/DECISIONS.md)).
+See [docs/ocr.md](https://github.com/dhad-ai/dhad/blob/main/docs/ocr.md).
 
-## Repair reversed Arabic (in the next release)
+## Repair reversed Arabic
 
 Text extracted from PDFs by many tools comes out reversed. `fix_order` detects
 how it was reversed and repairs it, and leaves text alone when the evidence is
@@ -74,21 +96,24 @@ dhad.fix_order(text)        # repaired text, or the same text if unsure
 Lines whose order is ambiguous (a Latin word next to a number, for example)
 are kept as they were, with a warning, instead of being guessed.
 
-See [docs/order.md](docs/order.md), including its limitations.
+Short texts (a word or two) rarely carry enough evidence: `fix_order` then
+returns them unchanged. If you know how a text was reversed, say so:
+`dhad.fix_order(text, kind="reversed_line")`. See
+[docs/order.md](https://github.com/dhad-ai/dhad/blob/main/docs/order.md), including its limitations.
 
-## Chunk, count tokens, keep index and queries consistent (in the next release)
+## Chunk, count tokens, keep index and queries consistent
 
 ```python
 chunks = dhad.chunk(doc.normalized("embedding"), tokenizer="o200k_base", max_tokens=512)
-dhad.tokens.report(text, tokenizers=["o200k_base", "hf:<model id>"], baseline=english_text)
+print(dhad.tokens.report(arabic_text, tokenizers=["o200k_base"], baseline=english_text).table())
 dhad.Manifest(profile="embedding", tokenizer="o200k_base").save("index.dhad.json")
 ```
 
-Chunks are cut at headings, paragraphs, then sentences (`. ؟ ؛ ،`), never inside
-a word, and keep their page numbers. There is no default tokenizer, and nothing
+Chunks are cut at headings, paragraphs, sentences (`. ! ? ؟`), then `؛` and `،`,
+then spaces, never inside a word, and keep their page numbers. There is no default tokenizer, and nothing
 is downloaded unless you pass `allow_download=True`. A `Manifest` records how an
 index was normalized and warns when queries are normalized differently. See
-[docs/chunking.md](docs/chunking.md).
+[docs/chunking.md](https://github.com/dhad-ai/dhad/blob/main/docs/chunking.md).
 
 ## Profiles
 
@@ -104,7 +129,7 @@ profile for your index and your queries**.
 
 `dhad.profiles()` lists the steps of each profile and `dhad.steps()` describes
 every step. The full reference, including what each lossy step costs, is in
-[docs/normalization.md](docs/normalization.md).
+[docs/normalization.md](https://github.com/dhad-ai/dhad/blob/main/docs/normalization.md).
 
 ## Reference for Arabic correctness
 
@@ -112,12 +137,16 @@ dhad's primary reference for Arabic correctness is the
 [King Salman Global Academy for Arabic Language](https://ksaa.gov.sa/)
 (مجمع الملك سلمان العالمي للغة العربية); Unicode is the reference for encoding.
 Our comparison with the Academy's *Arabic Computational Linguistics Standards* is in
-[docs/STANDARDS_ALIGNMENT.md](docs/STANDARDS_ALIGNMENT.md).
+[docs/STANDARDS_ALIGNMENT.md](https://github.com/dhad-ai/dhad/blob/main/docs/STANDARDS_ALIGNMENT.md).
 dhad is independent and not endorsed by the Academy.
 
 ## What dhad does not do (yet)
 
-- It does not recognize handwriting, and OCR'd digits, dates and Latin words need checking (see [docs/ocr.md](docs/ocr.md)).
+- It does not OCR anything unless you pass `ocr=`: scanned pages are reported (`needs_ocr`) and left out of `doc.text` and chunks.
+- Its OCR is not exact: Tesseract misreads many Arabic-Indic digits and Latin words; Nuqta needs Ollama and takes minutes per page on a CPU. Check numbers that matter (see [docs/ocr.md](https://github.com/dhad-ai/dhad/blob/main/docs/ocr.md)).
+- It does not recognize handwriting, and does no layout analysis (multi-column pages and tables are read as the engine segments them).
+- It reads PDF, UTF-8 text and image files only: no DOCX, HTML, EPUB, or text in other encodings (convert Windows-1256 files to UTF-8 first).
+- Text rebuilt from glyph positions (some macOS and browser PDFs) is experimental and may contain errors.
 - It does not split text by meaning (semantic chunking); chunk boundaries are structural.
 - It does not stem, lemmatize, expand synonyms, add diacritics, translate or identify dialects.
 - It does not apply blanket Unicode NFKC.
@@ -126,5 +155,5 @@ dhad is independent and not endorsed by the Academy.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Character tables are
+Apache-2.0. See [LICENSE](https://github.com/dhad-ai/dhad/blob/main/LICENSE) and [NOTICE](https://github.com/dhad-ai/dhad/blob/main/NOTICE). Character tables are
 derived from the Unicode Character Database under the Unicode License v3.

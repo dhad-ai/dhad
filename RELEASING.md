@@ -27,15 +27,20 @@ final PyPI step waits for the maintainer's approval.
 
 ## Each release
 
-1. Update `src/dhad/_version.py` and move the `CHANGELOG.md` entry from
-   "unreleased" to today's date. Commit.
-2. Tag and push: `git tag v0.0.1a1 && git push origin v0.0.1a1`.
-3. The workflow builds, checks the tag matches the version, runs the license
-   check, publishes to **TestPyPI**, installs from TestPyPI on Linux, Windows
+1. Update `src/dhad/_version.py`, move the `CHANGELOG.md` entry from
+   "unreleased" to today's date (and add its compare link), and update the
+   version in the README's Alpha banner. Commit.
+2. Run the runtime license check locally (a new release of an extra's
+   dependency can fail it):
+   `uv build && uv run --no-project python scripts/check_runtime_licenses.py dist/*.whl --extras pdf,tokens,ocr`.
+   Make sure CI is green on the commit.
+3. Tag and push, with the version from step 1: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. The workflow builds, checks the tag matches the version, runs the tests and
+   the license check, publishes to **TestPyPI**, installs from TestPyPI on Linux, Windows
    and macOS and runs the README quickstart.
-4. If all of that is green, GitHub asks you to approve the `pypi` environment.
+5. If all of that is green, GitHub asks you to approve the `pypi` environment.
    Approve, and the same files are published to **PyPI**.
-5. Create a GitHub release from the tag with the CHANGELOG entry as notes.
+6. Create a GitHub release from the tag with the CHANGELOG entry as notes.
 
 A version number can be published to PyPI only once. If something is wrong
 after publishing, release a new version.

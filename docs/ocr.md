@@ -168,5 +168,6 @@ gets `ocr.failed` on that page only.
 * No layout analysis: multi-column pages and tables are read as Tesseract
   segments them.
 * No handwriting.
-* No GPU or vision-language models are built in. They can be used through
-  your own provider.
+* No OCR model is bundled or downloaded by default: `tesseract()` downloads
+  its model only with `allow_download=True`, and `nuqta()` / `OllamaOcr` need
+  an Ollama server you run yourself.

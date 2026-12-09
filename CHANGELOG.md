@@ -6,12 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0a1] - 2026-12-10
+
+Second alpha: loading files, order repair, OCR, token counting and chunking.
+`normalize()` and `explain()` are stable; the rest of the API may still change.
+
 ### Added
 
 - `dhad.ocr.nuqta()`: OCR with Nuqta-Arabic-OCR 4B (Apache-2.0; `"0.8b"` for speed)
-  served by Ollama on your machine; reads Arabic-Indic digits far better than
-  Tesseract, and is much slower. A reply that loops on one phrase fails the page. No new dependency; dhad never downloads the model. Also
-  `dhad.ocr.OllamaOcr` for other Ollama vision models. See `docs/ocr.md`.
+  served by Ollama on your machine; on dhad's test pages it read Arabic-Indic
+  digits far better than Tesseract, and it is much slower. A reply that loops on
+  one phrase fails the page; if the server cannot be reached, OCR stops for the
+  rest of the document (`ProviderUnavailableError`). No new dependency; dhad
+  never downloads the model. Also `dhad.ocr.OllamaOcr` for other Ollama vision
+  models. See `docs/ocr.md`.
 - `bench/ocr/`: synthetic legal-style scans written for dhad and a script that
   measures OCR error rate and digit accuracy.
 - OCR: `dhad.load(path, ocr=dhad.ocr.tesseract())` recognizes PDF pages without a
@@ -51,7 +59,15 @@ All notable changes to this project are documented here. The format follows
   `on_ambiguous="guess"`. See `docs/order.md`.
 - `fix_lam_alef_order` normalization step (in `display`, `embedding`, `search`):
   restores lam-alef ligatures that PDF producers store alef-first, such as
-  اإلصدار for الإصدار. Changes the output of those profiles.
+  اإلصدار for الإصدار. It runs last in each profile, so `normalize` stays
+  idempotent, and keeps the negation لا glued to a word (لاإله). Changes the
+  output of those profiles: re-normalize indexes built with 0.0.1a1.
+- Every error and warning class is importable from `dhad` (`dhad.InputError`,
+  `dhad.ResourceLimitError`, `dhad.ProviderError`, ...).
+- `dhad.load()` logs a warning naming how many pages need OCR and are left out
+  of `doc.text`. Issue codes are listed in `docs/load.md`; a page whose text
+  contains explicit bidi embeddings is kept as extracted with
+  `order.bidi_controls` instead of failing the whole document.
 - An implementation of the Unicode Bidirectional Algorithm for text without
   explicit formatting characters, checked against the official conformance
   tests.
@@ -73,5 +89,6 @@ included.
   Database 18.0.0 (712 code points, 19 documented exceptions).
 - Documentation: `docs/normalization.md`.
 
-[Unreleased]: https://github.com/dhad-ai/dhad/compare/v0.0.1a1...HEAD
+[Unreleased]: https://github.com/dhad-ai/dhad/compare/v0.1.0a1...HEAD
+[0.1.0a1]: https://github.com/dhad-ai/dhad/compare/v0.0.1a1...v0.1.0a1
 [0.0.1a1]: https://github.com/dhad-ai/dhad/releases/tag/v0.0.1a1

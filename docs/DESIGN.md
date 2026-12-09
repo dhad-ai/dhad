@@ -25,7 +25,9 @@ normalization mismatch).
 
 **Non-goals for v0.1:** layout analysis (tables, columns, reading order across
 blocks beyond a single column), morphological analysis, stemming,
-lemmatization, diacritization, translation, dialect identification, GPU OCR.
+lemmatization, diacritization, translation, dialect identification. No OCR
+model is bundled: vision models are reached through a server the user runs
+(`dhad.ocr.nuqta()`, ADR-0031).
 
 ## 2. Module map
 

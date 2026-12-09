@@ -2,7 +2,7 @@ name: Release
 
 # Runs when a version tag (v0.0.1a1, v0.1.0, ...) is pushed. Publishes with PyPI
 # Trusted Publishing (OIDC): no API tokens are stored anywhere.
-#   1. build and check that the tag matches the package version
+#   1. build, check that the tag matches the package version, and run the tests
 #   2. publish to TestPyPI
 #   3. install from TestPyPI in a clean environment and run the README quickstart
 #   4. publish to PyPI, only after a maintainer approves the "pypi" environment
@@ -43,8 +43,20 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+
   testpypi:
-    needs: build
+    needs: [build, tests]
     runs-on: ubuntu-latest
     environment:
       name: testpypi
@@ -57,7 +69,7 @@ jobs:
           name: dist
           path: dist/
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ dist/*
+      - run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/ dist/*
 
   smoke-test:
     needs: [build, testpypi]

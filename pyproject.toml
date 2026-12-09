@@ -23,6 +23,8 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: General",
     "Topic :: Text Processing :: Linguistic",
     "Typing :: Typed",
 ]
@@ -50,6 +52,8 @@ ocr = [
 [project.urls]
 Repository = "https://github.com/dhad-ai/dhad"
 Issues = "https://github.com/dhad-ai/dhad/issues"
+Documentation = "https://github.com/dhad-ai/dhad/tree/main/docs"
+Changelog = "https://github.com/dhad-ai/dhad/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
@@ -70,7 +74,10 @@ dev = [
 path = "src/dhad/_version.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src/dhad", "tests", "LICENSE", "NOTICE", "LICENSES", "README.md", "pyproject.toml"]
+include = [
+    "src/dhad", "tests", "docs/*.md", "CHANGELOG.md",
+    "LICENSE", "NOTICE", "LICENSES", "README.md", "pyproject.toml",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dhad"]

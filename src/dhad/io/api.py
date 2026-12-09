@@ -8,7 +8,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from dhad.errors import InputError, ProfileError, ResourceLimitError, UnsupportedFormatError
+from dhad.errors import (
+    InputError,
+    ProfileError,
+    ProviderUnavailableError,
+    ResourceLimitError,
+    UnsupportedFormatError,
+)
 from dhad.io.geometry import Glyph
 from dhad.io.limits import DEFAULT_LIMITS, Limits
 from dhad.io.pipeline import GlyphSource, RawPage, build_pages, ocr_failed, ocr_page
@@ -303,8 +309,9 @@ def _apply_ocr(
     """OCR the pages that need it (verdict needs_ocr, not failed), within the limits.
 
     Stops like the first reading pass: when the document's time is used up, after
-    ``max_consecutive_timeouts`` OCR timeouts in a row, or if the worker cannot be
-    restarted; the remaining pages get ``ocr.skipped``.
+    ``max_consecutive_timeouts`` OCR timeouts in a row, if the worker cannot be
+    restarted, or if the provider raises ProviderUnavailableError; the remaining
+    pages get ``ocr.skipped``.
     """
     spec = None if in_process else _spec(ocr)
     out = []
@@ -326,7 +333,11 @@ def _apply_ocr(
             stop = f"OCR of {consecutive} pages in a row took longer than the page time limit"
         if data.get("restart_failed"):
             stop = f"the page reader could not be restarted: {data['restart_failed']}"
-        out.append(_ocr_reply(page, data, ocr, repair_order))
+        try:
+            out.append(_ocr_reply(page, data, ocr, repair_order))
+        except ProviderUnavailableError as exc:  # e.g. the server is down: same for every page
+            out.append(ocr_failed(page, str(exc)))
+            stop = f"the OCR provider is unavailable: {exc}"
     return out
 
 
@@ -352,6 +363,8 @@ def _ocr_reply(page: Page, data: dict[str, Any], ocr: OcrProvider, repair_order:
         )
         try:
             result = ocr.recognize(image)
+        except ProviderUnavailableError:
+            raise  # _apply_ocr stops OCR for the rest of the document
         except Exception as exc:  # the provider's failure must not lose the other pages
             return ocr_failed(page, f"{type(exc).__name__}: {exc}")
         text, confidence = result.text, result.confidence

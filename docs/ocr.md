@@ -63,15 +63,24 @@ ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `size` | `"0.8b"` | `"0.8b"` (about 560 MB, runs on a CPU) or `"4b"` (about 2.9 GB, more accurate, wants a GPU) |
+| `size` | `"0.8b"` | `"0.8b"` or `"4b"` (560 MB and 2.9 GB at 4-bit, per the Nuqta README; dhad has measured only the 0.8B) |
 | `url` | `http://127.0.0.1:11434` | the Ollama server |
-| `dpi` | `150` | resolution PDF pages are rendered at (an A4 page is then about the size the model was trained on) |
-| `timeout_s` | `600` | how long one page may take |
+| `dpi` | `150` | resolution PDF pages are rendered at (an A4 page is then about 2.2 megapixels) |
+| `timeout_s` | `600` | how long one request may wait for the server |
 
 * dhad adds no dependency for this: it talks to Ollama with the standard
   library, and never downloads the model itself.
-* Pages go only to `url`. dhad logs where they go, with a warning if `url` is
-  not this machine.
+* Pages go only to `url`, never through a proxy. Each page sent is logged on
+  the `dhad` logger (DEBUG on this machine, WARNING if `url` is another one).
+* **Time:** this provider runs in your process, so `page_timeout_s` does not
+  apply to it; `max_total_s` (600 s by default) is checked between pages. A
+  vision model takes far longer per page than Tesseract, so raise
+  `max_total_s` for long scans, or the remaining pages get `ocr.skipped`.
+* If Ollama cannot be reached or does not have the model, the first page gets
+  `ocr.failed` with the reason and OCR stops for the rest of the document
+  (`ocr.skipped`).
+* PDF pages are sent as PNG at `dpi`; image files are sent as they are
+  (Ollama decodes them, and may not read every format dhad accepts).
 * The model reports no confidence, so these pages never get
   `ocr.low_confidence`. Like any OCR, check numbers that matter.
 * Pass `ocr=dhad.ocr.OllamaOcr(model=..., prompt=...)` to use another model

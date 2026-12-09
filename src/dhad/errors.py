@@ -19,6 +19,7 @@ __all__ = [
     "OrderRepairWarning",
     "ProfileError",
     "ProviderError",
+    "ProviderUnavailableError",
     "ResourceLimitError",
     "TokenizerError",
     "UnsupportedFormatError",
@@ -59,6 +60,14 @@ class TokenizerError(DhadError):
 
 class ProviderError(DhadError):
     """An OCR provider failed."""
+
+
+class ProviderUnavailableError(ProviderError):
+    """An OCR provider cannot work at all (server not running, model missing).
+
+    load() then stops OCR for the rest of the document: the remaining pages get
+    ``ocr.skipped`` instead of each one failing the same way.
+    """
 
 
 class DhadWarning(UserWarning):

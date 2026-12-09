@@ -7,6 +7,7 @@ import json
 import logging
 import struct
 import threading
+import warnings
 import zlib
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,8 +18,9 @@ import pytest
 
 import dhad
 import dhad.ocr
-from dhad.errors import ProviderError
+from dhad.errors import ProviderError, ProviderUnavailableError
 from dhad.ocr._ollama import NUQTA_MODELS, NUQTA_PROMPT, png_gray
+from pdf_fixtures import make_pdf
 
 FIXTURE = Path(__file__).parent / "data" / "ocr" / "arabic-lines.jpg"
 ARABIC = "قرار رقم (٤٧)"  # qrar rqm (47) in Arabic-Indic digits
@@ -121,7 +123,7 @@ def test_load_image_file_with_nuqta(ollama: FakeOllama) -> None:
 def test_missing_model_names_the_pull_command(ollama: FakeOllama) -> None:
     ollama.status, ollama.reply = 404, {"error": "model not found"}
     ocr = dhad.ocr.nuqta(url=ollama.url)
-    with pytest.raises(ProviderError, match=r"ollama pull hf.co/SalahALHaismawi"):
+    with pytest.raises(ProviderUnavailableError, match=r"ollama pull hf.co/SalahALHaismawi"):
         ocr.recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
 
 
@@ -131,12 +133,23 @@ def test_reply_without_text_is_an_error(ollama: FakeOllama) -> None:
         dhad.ocr.nuqta(url=ollama.url).recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
 
 
-def test_server_not_running_fails_the_page_not_the_load() -> None:
-    # A port nothing listens on: the page gets ocr.failed, load() still returns.
+def free_port() -> int:
+    """A port nothing listens on."""
     probe = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
-    port = probe.server_address[1]
+    port = int(probe.server_address[1])
     probe.server_close()
-    doc = dhad.load(FIXTURE, ocr=dhad.ocr.nuqta(url=f"http://127.0.0.1:{port}"))
+    return port
+
+
+def quiet_load(path: Path, **kwargs: Any) -> dhad.Document:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return dhad.load(path, **kwargs)
+
+
+def test_server_not_running_fails_the_page_not_the_load() -> None:
+    # The page gets ocr.failed, load() still returns.
+    doc = dhad.load(FIXTURE, ocr=dhad.ocr.nuqta(url=f"http://127.0.0.1:{free_port()}"))
     (page,) = doc.pages
     assert page.verdict == "needs_ocr"
     failed = [i for i in page.issues if i.code == "ocr.failed"]
@@ -155,19 +168,77 @@ def test_server_not_running_fails_the_page_not_the_load() -> None:
 def test_bad_arguments(kwargs: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         dhad.ocr.nuqta(**kwargs)
+    if "size" not in kwargs:  # OllamaOcr checks the same, also when built directly
+        with pytest.raises(ValueError, match=match):
+            dhad.ocr.OllamaOcr(model="m", **kwargs)
 
 
-def test_remote_url_logs_a_warning(caplog: pytest.LogCaptureFixture) -> None:
+def test_local_request_is_logged_at_debug(
+    ollama: FakeOllama, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG, logger="dhad"):
+        dhad.ocr.nuqta(url=ollama.url).recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
+    (record,) = [r for r in caplog.records if "Ollama at" in r.getMessage()]
+    assert record.levelno == logging.DEBUG
+
+
+def test_remote_request_logs_a_warning_when_sent(caplog: pytest.LogCaptureFixture) -> None:
+    ocr = dhad.ocr.OllamaOcr(model="m", url="http://192.0.2.1:9", timeout_s=0.2)  # TEST-NET
     with caplog.at_level(logging.INFO, logger="dhad"):
-        dhad.ocr.nuqta(url="http://127.0.0.1:11434")
-        dhad.ocr.nuqta(url="http://gpu-box.example:11434")
-    assert any(
-        r.levelno == logging.INFO and "this machine" in r.getMessage() for r in caplog.records
-    )
+        assert not caplog.records  # building it sends nothing, logs nothing
+        with pytest.raises(ProviderUnavailableError):
+            ocr.recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
     assert any(
         r.levelno == logging.WARNING and "not this machine" in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_proxy_settings_are_ignored(ollama: FakeOllama, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"):
+        monkeypatch.setenv(name, "http://192.0.2.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    result = dhad.ocr.nuqta(url=ollama.url, timeout_s=5).recognize(
+        dhad.ocr.OcrImage(path=str(FIXTURE))
+    )
+    assert result.text == ARABIC
+    assert len(ollama.requests) == 1
+
+
+def test_scanned_pdf_pages_are_sent_as_png(ollama: FakeOllama, tmp_path: Path) -> None:
+    pytest.importorskip("pypdfium2")
+    pdf = make_pdf(tmp_path / "scan.pdf", ["image", ["A text page"]])
+    doc = quiet_load(pdf, ocr=dhad.ocr.nuqta(url=ollama.url))
+    assert doc.pages[0].source == "ocr"
+    assert doc.pages[0].text == ARABIC
+    assert doc.pages[1].source != "ocr"  # a page with a text layer is not sent
+    (request,) = ollama.requests
+    width, height, raw = read_png(base64.b64decode(request["images"][0]))
+    assert width > 100 and height > 100
+    assert len(raw) == height * (width + 1)  # every row complete, padding dropped
+    assert raw[:: width + 1] == bytes(height)  # filter byte 0 on every row
+
+
+def test_server_down_stops_ocr_for_the_rest_of_the_document(tmp_path: Path) -> None:
+    pytest.importorskip("pypdfium2")
+    pdf = make_pdf(tmp_path / "scan.pdf", ["image", "image", "image"])
+    doc = quiet_load(pdf, ocr=dhad.ocr.nuqta(url=f"http://127.0.0.1:{free_port()}"))
+    codes = [[i.code for i in p.issues if i.code.startswith("ocr.")] for p in doc.pages]
+    assert codes == [["ocr.failed"], ["ocr.skipped"], ["ocr.skipped"]]
+    assert all(p.verdict == "needs_ocr" for p in doc.pages)
+
+
+def test_server_error_fails_that_page_only(ollama: FakeOllama) -> None:
+    ollama.status, ollama.reply = 500, {"error": "boom"}
+    with pytest.raises(ProviderError, match="500") as info:
+        dhad.ocr.nuqta(url=ollama.url).recognize(dhad.ocr.OcrImage(path=str(FIXTURE)))
+    assert not isinstance(info.value, ProviderUnavailableError)
+
+
+def test_png_gray_rejects_short_pixels() -> None:
+    with pytest.raises(ValueError, match="do not hold"):
+        png_gray(bytes(5), 3, 2, 3)
 
 
 def test_dpi_is_150_by_default() -> None:

@@ -3,6 +3,7 @@
 Two ways to get the text of each page image in bench/out/ocr/pages/:
 
 * ``--engine tesseract``: dhad.load(image, ocr=dhad.ocr.tesseract(...)) here.
+* ``--engine nuqta``: dhad.load(image, ocr=dhad.ocr.nuqta(...)), with Ollama running here.
 * ``--results FILE.json``: text produced elsewhere (for example a VLM run on a
   GPU machine, see vlm_run.py), as {"<image file name>": {"text": ..., "seconds": ...}}.
 
@@ -14,8 +15,9 @@ For each image it reports:
   so a wrong digit form, a missing hamza or a lost stamp-free word all count.
 * numbers: share of the expected numbers (dates, article and decree numbers,
   amounts, codes) found intact in the output, multiset match. A number is a
-  run of digits joined by / : . or -, and Arabic-Indic digits are compared as
-  ASCII digits, so 1446/04/01 written either way counts as found.
+  run of digits joined by / : . or -, and Arabic-Indic (and Persian) digits are
+  compared as ASCII digits, so 1446/04/01 written either way counts as found:
+  an engine that changes the digit form is caught by CER, not by this count.
 * CER after dhad.normalize(profile "embedding") on both sides: what reaches
   a RAG pipeline that uses dhad (bidi marks an engine adds are removed there).
 * seconds per page.
@@ -42,8 +44,10 @@ OUT = ROOT / "bench" / "out" / "ocr"
 
 PROFILE = "embedding"  # what a RAG pipeline would apply (strips bidi controls, tatweel)
 _SPACE = re.compile(r"\s+")
-_NUMBER = re.compile(r"[0-9٠-٩]+(?:[/:.\-][0-9٠-٩]+)*")
-_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+_DIGIT = "0-9\\u0660-\\u0669\\u06f0-\\u06f9"  # ASCII, Arabic-Indic, Persian
+_NUMBER = re.compile(f"[{_DIGIT}]+(?:[/:.\\-\\u066b][{_DIGIT}]+)*")  # U+066B decimal sep.
+_TO_ASCII = {0x0660 + d: str(d) for d in range(10)} | {0x06F0 + d: str(d) for d in range(10)}
+_TO_ASCII[0x066B] = "."
 
 
 def squash(text: str) -> str:
@@ -92,13 +96,17 @@ def score(expected: str, got: str) -> dict[str, Any]:
     }
 
 
-def run_tesseract(
-    images: list[Path], tessdata: str | None, languages: tuple[str, ...]
+def run_engine(
+    images: list[Path], engine: str, tessdata: str | None, languages: tuple[str, ...], size: str
 ) -> dict[str, dict[str, Any]]:
     import dhad
     import dhad.ocr
 
-    ocr = dhad.ocr.tesseract(languages=languages, tessdata=tessdata)
+    ocr: dhad.ocr.OcrProvider
+    if engine == "nuqta":
+        ocr = dhad.ocr.nuqta(size, timeout_s=1800)
+    else:
+        ocr = dhad.ocr.tesseract(languages=languages, tessdata=tessdata)
     out: dict[str, dict[str, Any]] = {}
     for image in images:
         start = time.perf_counter()
@@ -113,10 +121,11 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--engine", choices=["tesseract"])
+    source.add_argument("--engine", choices=["tesseract", "nuqta"])
     source.add_argument("--results", type=Path, help="JSON produced elsewhere (vlm_run.py)")
     parser.add_argument("--label", required=True, help="name of this run, e.g. tesseract-baseline")
     parser.add_argument("--languages", default="ara", help="Tesseract languages, e.g. ara+eng")
+    parser.add_argument("--size", default="0.8b", help="Nuqta size: 0.8b or 4b")
     parser.add_argument("--tessdata", help="folder with ara.traineddata (default: dhad's cache)")
     args = parser.parse_args()
 
@@ -124,16 +133,18 @@ def main() -> None:
     if not images:
         raise SystemExit(f"no images in {IMAGES}: run make_pages.py first")
     if args.engine:
-        results = run_tesseract(images, args.tessdata, tuple(args.languages.split("+")))
+        languages = tuple(args.languages.split("+"))
+        results = run_engine(images, args.engine, args.tessdata, languages, args.size)
         import dhad
 
-        versions = {"dhad": dhad.__version__, "languages": args.languages}
-        try:
+        versions = {"dhad": dhad.__version__, "engine": args.engine}
+        if args.engine == "nuqta":
+            versions["model"] = args.size
+        else:
             import tesserocr
 
+            versions["languages"] = args.languages
             versions["tesseract"] = tesserocr.tesseract_version().split()[1]
-        except ImportError:  # pragma: no cover
-            pass
     else:
         loaded = json.loads(args.results.read_text(encoding="utf-8"))
         results, versions = loaded["pages"], loaded.get("versions", {})

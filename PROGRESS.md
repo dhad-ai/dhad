@@ -116,6 +116,14 @@ Goal: better text from real scans (legal and government documents), measured bef
 - [ ] (b2) Provider + prompt for full page text (the card's prompt returns JSON details, not the full page); compared with Tesseract on the same pages: error rate, seconds per page, memory
 - [ ] Docs (docs/ocr.md), CHANGELOG, fresh review, maintainer sign-off
 
+## Release 0.1.0a1 (2026-12-10)
+
+- [x] Release review (correctness/security, new-user experience, packaging) and fixes: bidi controls no longer abort load(); limits for text files and NaN/bool; linear-time chunk patterns; tokenizer truncation/padding; error classes exported; issue-code table in docs/load.md (test-checked); lam-alef step runs last (ADR-0024 amendment)
+- [x] Fresh reviewer: no blockers; should-fix items fixed
+- [x] Maintainer approved: version 0.1.0a1, the API added in Phases 5/5b, the lam-alef behaviour change, keeping `dhad[ocr]` with libjbig (GPL-2.0-or-later) in the tesserocr Linux wheels documented in docs/THIRD_PARTY.md
+- [x] Published: TestPyPI -> smoke test on 3 OS -> PyPI (maintainer approved the pypi environment); verified with a clean install from PyPI; GitHub pre-release created
+- [ ] Maintainer to decide: post-release direction (number/date integrity checks; benchmark against related tools on real documents)
+
 ## Phase 6: integrations and CLI
 - [ ] not started
 

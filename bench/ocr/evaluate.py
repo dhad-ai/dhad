@@ -32,10 +32,13 @@ import argparse
 import datetime
 import json
 import platform
-import re
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bench/
+from metrics import cer, number_recall
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = ROOT / "bench" / "ocr" / "pages"
@@ -43,54 +46,15 @@ IMAGES = ROOT / "bench" / "out" / "ocr" / "pages"
 OUT = ROOT / "bench" / "out" / "ocr"
 
 PROFILE = "embedding"  # what a RAG pipeline would apply (strips bidi controls, tatweel)
-_SPACE = re.compile(r"\s+")
-_DIGIT = "0-9\\u0660-\\u0669\\u06f0-\\u06f9"  # ASCII, Arabic-Indic, Persian
-_NUMBER = re.compile(f"[{_DIGIT}]+(?:[/:.\\-\\u066b][{_DIGIT}]+)*")  # U+066B decimal sep.
-_TO_ASCII = {0x0660 + d: str(d) for d in range(10)} | {0x06F0 + d: str(d) for d in range(10)}
-_TO_ASCII[0x066B] = "."
-
-
-def squash(text: str) -> str:
-    return _SPACE.sub(" ", text).strip()
-
-
-def distance(a: str, b: str) -> int:
-    """Levenshtein distance (insert, delete, substitute; cost 1 each)."""
-    if len(a) < len(b):
-        a, b = b, a
-    previous = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        current = [i]
-        for j, cb in enumerate(b, 1):
-            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
-        previous = current
-    return previous[-1]
-
-
-def numbers(text: str) -> list[str]:
-    return [m.group().translate(_TO_ASCII) for m in _NUMBER.finditer(text)]
-
-
-def number_recall(expected: str, got: str) -> tuple[int, int]:
-    pool = numbers(got)
-    found = 0
-    for number in numbers(expected):
-        if number in pool:
-            pool.remove(number)
-            found += 1
-    return found, len(numbers(expected))
 
 
 def score(expected: str, got: str) -> dict[str, Any]:
     import dhad
 
-    want, have = squash(expected), squash(got)
     found, total = number_recall(expected, got)
-    want_n = squash(dhad.normalize(expected, PROFILE))
-    have_n = squash(dhad.normalize(got, PROFILE))
     return {
-        "cer": distance(have, want) / max(len(want), 1),
-        "cer_normalized": distance(have_n, want_n) / max(len(want_n), 1),
+        "cer": cer(expected, got),
+        "cer_normalized": cer(dhad.normalize(expected, PROFILE), dhad.normalize(got, PROFILE)),
         "numbers_found": found,
         "numbers_total": total,
     }
@@ -147,7 +111,9 @@ def main() -> None:
             versions["tesseract"] = tesserocr.tesseract_version().split()[1]
     else:
         loaded = json.loads(args.results.read_text(encoding="utf-8"))
-        results, versions = loaded["pages"], loaded.get("versions", {})
+        # {"pages": {...}, "versions": {...}}, or the bare <label>.texts.json written below
+        results = loaded.get("pages", loaded)
+        versions = loaded.get("versions", {}) if "pages" in loaded else {}
 
     rows = []
     for image in images:

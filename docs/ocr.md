@@ -80,7 +80,9 @@ ollama pull hf.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF:Q4_K_M
   `ocr.failed` with the reason and OCR stops for the rest of the document
   (`ocr.skipped`).
 * PDF pages are sent as PNG at `dpi`; image files are sent as they are
-  (Ollama decodes them, and may not read every format dhad accepts).
+  (Ollama decodes them, and may not read every format dhad accepts). In the
+  measurement, A4 pages scanned at 300 dpi were slower and less accurate than
+  the same pages at 150 dpi (ADR-0031): scale large scans down first.
 * The model reports no confidence, so these pages never get
   `ocr.low_confidence`. Like any OCR, check numbers that matter.
 * Pass `ocr=dhad.ocr.OllamaOcr(model=..., prompt=...)` to use another model

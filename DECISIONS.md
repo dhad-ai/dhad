@@ -228,3 +228,21 @@ Short records: decision, alternatives, reason. Newest at the bottom.
 - **Confidence threshold 80** for `ocr.low_confidence`: from a handful of pages (clean printed pages about 92 with nearly exact text; real scans from corpus/private 63-80, readable but noisy, with misread dates). To be calibrated in the benchmark.
 - **Observed on real scans (4 public documents in corpus/private):** body text mostly readable; noise from stamps and logos; Arabic-Indic digits and dates often misread; empty decorative pages correctly reported as `ocr.no_text`.
 - **Module name:** the provider lives in `dhad/ocr/_tesseract.py`, because a submodule named `tesseract` would be shadowed by the function `dhad.ocr.tesseract` (same reason as `dhad/chunking/`).
+
+## ADR-0031: A more accurate OCR provider: Nuqta-Arabic-OCR through Ollama (2026-12-09, maintainer: "choose what is best for a library used by thousands, don't over-engineer it")
+
+- **Problem:** Tesseract `ara` (tessdata_best) misreads most Arabic-Indic digits even on clean pages, so dates and decree numbers in Saudi legal and government scans come out wrong. Tried and not better: `ara+eng`, `script/Arabic`, a digit-only re-read of words with digits. The problem is known upstream (tesseract-ocr/tesseract #2864, #2263, #2897), with no released fix.
+- **Measurement:** `bench/ocr/` (committed): 5 pages of legal-style text written for dhad (Hijri dates, decree and article numbers, an email, an IBAN-format code; stamps on 2 pages), Noto Naskh Arabic, each as clean, scan and poor images (15 images, 51 numbers per variant). Scored by `bench/ocr/evaluate.py`: CER after `dhad.normalize(profile="embedding")`, numbers found intact (digit form ignored), seconds per page. Engines run 2026-12-09:
+
+  | Engine | CER clean / scan / poor | Numbers found (of 51) | s/page | Where |
+  |---|---|---|---|---|
+  | Tesseract 5.5.4 `ara` best (dhad 0.0.1a1) | 12.0% / 14.1% / 16.1% | 17 / 17 / 14 | 0.9 | Windows laptop, CPU |
+  | bakrianoo/arabic-legal-documents-ocr-1.0 (Gemma-3-4B fine-tune), transformers 4.57.6, float32 | 7.5% / 6.8% / 6.3% | 31 / 30 / 35 | 19 | Kaggle, 2 x T4 |
+  | Nuqta-Arabic-OCR 0.8B, nuqta-ocr 0.3.0, transformers 5.20.2 | 0.4% / 1.7% / 0.5% | 48 / 51 / 49 | 80 | Kaggle, T4 |
+  | **Nuqta-Arabic-OCR 0.8B GGUF Q4_K_M, Ollama 0.40.21, through `dhad.ocr.nuqta()`**, images at 150 dpi | **0.3% / 0.5% / 0.7%** | **50 / 48 / 47** | **66** | Kaggle, 4 CPU cores, no GPU |
+
+  The same Ollama setup on the clean images at 300 dpi: CER 1.7%, 50/51 numbers, about 165 s per page (larger images are slower and not more accurate).
+- **Observed errors:** the bakrianoo model rewrites dates (`١٤٤٦/٠٣/١٢` became `١٢/٣/١٤٤٦`), invents digits and changes words; its own JSON prompt was worse. Rejected: a wrong number that looks right is the most dangerous error in a legal document. Nuqta changed one digit under a stamp, read the stamp's word, and wrote `ه` for `هـ`. Nuqta 4B ran out of memory on one T4 and is not measured. These are synthetic pages; real scans (stamps, skew, faded print) still need a measurement on verified pages (Phase 7).
+- **Decision:** Tesseract stays the default (`dhad[ocr]`, fast, CPU). `dhad.ocr.nuqta()` is an optional provider that sends page images to an Ollama server (default `http://127.0.0.1:11434`) with the standard library: no new dependency, dhad never downloads the model, no proxy, every page sent is logged (WARNING if the server is not this machine). PDF pages are rendered at 150 dpi. If the server is unreachable or lacks the model, OCR stops for the rest of the document (`ProviderUnavailableError`, `ocr.skipped`). `dhad.ocr.OllamaOcr` serves other Ollama models.
+- **Alternatives:** the `nuqta-ocr` package as an extra (pulls in torch and transformers, too heavy for a default); a Tesseract-then-Nuqta hybrid for digit lines (more code; revisit only if measurement shows a need); bakrianoo's model (see above; Gemma Terms of Use).
+- **License:** Nuqta-Arabic-OCR models are Apache-2.0 (model cards read 2026-12-09); its base is Qwen3.5. Ollama (MIT) is not a dependency.

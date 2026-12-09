@@ -460,3 +460,15 @@ def test_text_passed_instead_of_a_path_gets_a_hint() -> None:
     with pytest.raises(InputError, match="normalize") as info:
         dhad.load("line one\nline two " + "x" * 5000)
     assert len(str(info.value)) < 400
+
+
+def test_no_ocr_hint_for_a_text_page_that_is_too_large(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    f = tmp_path / "long.txt"
+    f.write_text("short\f" + "x" * 50, encoding="utf-8")
+    with caplog.at_level("WARNING", logger="dhad"):
+        dhad.load(f, limits=dhad.Limits(max_chars_per_page=20))
+    (record,) = caplog.records
+    assert "1 of 2 pages" in record.getMessage()
+    assert "ocr=" not in record.getMessage()

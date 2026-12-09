@@ -140,5 +140,5 @@ maintainer.
 * **Very long lines.** The search for a verified repair is capped at 64 trial
   renderings per line; a long line that needs more is left unchanged.
 * Diacritics drawn as separate glyphs can come out of a PDF in an order that
-  no string-based repair can fix; rebuilding lines from glyph positions is
-  planned for `dhad.load()` (Phase 3).
+  no string-based repair can fix; `dhad.load()` can rebuild such lines from
+  glyph positions (experimental, see [load.md](load.md)).

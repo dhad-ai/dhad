@@ -104,8 +104,11 @@ returns them unchanged. If you know how a text was reversed, say so:
 ## Chunk, count tokens, keep index and queries consistent
 
 ```python
-chunks = dhad.chunk(doc.normalized("embedding"), tokenizer="o200k_base", max_tokens=512)
-print(dhad.tokens.report(arabic_text, tokenizers=["o200k_base"], baseline=english_text).table())
+# allow_download=True: tiktoken fetches the o200k_base file once, then works offline
+chunks = dhad.chunk(doc.normalized("embedding"), tokenizer="o200k_base", max_tokens=512,
+                    allow_download=True)
+print(dhad.tokens.report(arabic_text, tokenizers=["o200k_base"], baseline=english_text,
+                         allow_download=True).table())
 dhad.Manifest(profile="embedding", tokenizer="o200k_base").save("index.dhad.json")
 ```
 
@@ -140,7 +143,7 @@ Our comparison with the Academy's *Arabic Computational Linguistics Standards* i
 [docs/STANDARDS_ALIGNMENT.md](https://github.com/dhad-ai/dhad/blob/main/docs/STANDARDS_ALIGNMENT.md).
 dhad is independent and not endorsed by the Academy.
 
-## What dhad does not do (yet)
+## What dhad does not do
 
 - It does not OCR anything unless you pass `ocr=`: scanned pages are reported (`needs_ocr`) and left out of `doc.text` and chunks.
 - Its OCR is not exact: Tesseract misreads many Arabic-Indic digits and Latin words; Nuqta needs Ollama and takes minutes per page on a CPU. Check numbers that matter (see [docs/ocr.md](https://github.com/dhad-ai/dhad/blob/main/docs/ocr.md)).

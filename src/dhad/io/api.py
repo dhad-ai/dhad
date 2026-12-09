@@ -23,6 +23,8 @@ from dhad.ocr.base import OcrImage, OcrProvider
 from dhad.types import Document, Issue, Page
 
 log = logging.getLogger("dhad")
+# Issues meaning a page is an image: OCR would help (unlike too_large or timeout).
+_SCANNED = frozenset({"page.no_text_layer", "page.mostly_image", "ocr.not_available"})
 
 __all__ = ["load"]
 
@@ -84,7 +86,7 @@ def load(
     limits = limits or DEFAULT_LIMITS
     file = Path(path).resolve()
     if not file.is_file():
-        if isinstance(path, str) and ("\n" in path or len(path) > 260):
+        if isinstance(path, str) and ("\n" in path or len(path) > 4096):
             raise InputError(
                 "load() reads a file, and this looks like text: pass the text directly to "
                 "dhad.normalize(), dhad.fix_order() or dhad.chunk()"
@@ -116,7 +118,14 @@ def load(
         )
     left_out = sum(p.verdict == "needs_ocr" for p in pages)
     if left_out:
-        hint = "; pass ocr=dhad.ocr.tesseract() to recognize them" if ocr is None else ""
+        scanned = any(
+            i.code in _SCANNED for p in pages if p.verdict == "needs_ocr" for i in p.issues
+        )
+        hint = (
+            "; pass ocr=dhad.ocr.tesseract(allow_download=True) to recognize them"
+            if ocr is None and scanned
+            else ""
+        )
         log.warning(
             "%s: %d of %d pages need OCR and are left out of doc.text (see doc.pages)%s",
             file.name,

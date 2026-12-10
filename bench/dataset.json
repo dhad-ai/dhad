@@ -1,0 +1,262 @@
+[
+ {
+  "id": "gastat-lms-methodology-ar",
+  "file": "gastat/lms_methodology_ar.pdf",
+  "kind": "born-digital",
+  "pages": [
+   9,
+   29,
+   31,
+   45
+  ],
+  "title": "منهجية إحصاءات سوق العمل (Labour Market Statistics Methodology), 2024",
+  "publisher": "General Authority for Statistics (GASTAT), Saudi Arabia",
+  "source_url": "https://www.stats.gov.sa/documents/d/guest/methodology-of-labor-market-statistics-_ar",
+  "landing_url": null,
+  "retrieved": "2026-12-10",
+  "sha256": "4c596a4f8027f927274ae3df4cdf195f2b6ae435a5938179d20787d58a4e0ca2",
+  "license": "GASTAT open data use policy: reuse incl. commercial, attribution required",
+  "license_url": "https://www.stats.gov.sa/en/use-policy",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "gastat-hajj-1447-ar",
+  "file": "gastat/hajj_1447_ar.pdf",
+  "kind": "born-digital",
+  "pages": [
+   4
+  ],
+  "title": "إحصاءات الحج 1447هـ / 2026م (GASTAT Hajj statistics report, Arabic)",
+  "publisher": "General Authority for Statistics (GASTAT), Saudi Arabia",
+  "source_url": "https://www.stats.gov.sa/documents/d/guest/hajj-report-1447h-ar",
+  "landing_url": null,
+  "retrieved": "2026-12-10",
+  "sha256": "de05208088f1bc7015948a735e9e0bf44dabab433279cc97439e8c369a9c8a74",
+  "license": "GASTAT open data use policy: reuse incl. commercial, attribution required",
+  "license_url": "https://www.stats.gov.sa/en/use-policy",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "gastat-gsbpm-ksa-2024-ar",
+  "file": "gastat/gsbpm_ksa_2024_ar.pdf",
+  "kind": "born-digital",
+  "pages": [
+   25,
+   28
+  ],
+  "title": "النسخة الوطنية من النموذج العام لإجراءات العمل الإحصائي GSBPM - 2024",
+  "publisher": "General Authority for Statistics (GASTAT), Saudi Arabia",
+  "source_url": "https://www.stats.gov.sa/documents/20117/0/National+Version+of+GSBPM+-+KSA+-+2024+AR.pdf/a0bb14b3-7f1a-6cf1-f57d-96fecfcbc2eb?t=1729132899920",
+  "landing_url": "https://stats.gov.sa/ar/w/methodology-and-quality-report-for-umrah-statistics",
+  "retrieved": "2026-12-10",
+  "sha256": "0d988748411e8dac2a5442dee638abf6dc58253b6fb8a21d522df7a8df6c26cb",
+  "license": "GASTAT open data use policy: reuse incl. commercial, attribution required",
+  "license_url": "https://www.stats.gov.sa/en/use-policy",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "worldbank-business-ready-2025-ar",
+  "file": "worldbank/business_ready_2025_ar.pdf",
+  "kind": "born-digital",
+  "pages": [
+   29
+  ],
+  "title": "Business Ready 2025 (Arabic overview, Business_Ready_Arabic.pdf)",
+  "publisher": "World Bank (Open Knowledge Repository)",
+  "source_url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/b97c8f8f-d8e6-4ed8-8f48-3bf4de7427bb/content",
+  "landing_url": "https://openknowledge.worldbank.org/handle/10986/44047",
+  "retrieved": "2026-12-10",
+  "sha256": "3df19fcefc2bac61844f2b5dff4f1a2165c2bab9f1e73fc0e9d374cdc242eee3",
+  "license": "CC BY 3.0 IGO",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/igo/",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "worldbank-food-security-33937",
+  "file": "worldbank/food_security_33937.pdf",
+  "kind": "born-digital",
+  "pages": [
+   12,
+   14
+  ],
+  "title": "Building Food Security, Creating Jobs: Policy Pathways for the Region (Arabic overview, 33936/33937_eBook.pdf)",
+  "publisher": "World Bank (Open Knowledge Repository)",
+  "source_url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/6f909de7-ff8a-43f0-b9da-030dd76d9ada/content",
+  "landing_url": "https://openknowledge.worldbank.org/handle/10986/45029",
+  "retrieved": "2026-12-10",
+  "sha256": "b18eb65f7aac75c76d348da927d1c67f885ff8cfc5c620737e8e9bceb7e357a1",
+  "license": "CC BY 3.0 IGO",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/igo/",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "worldbank-portfolio-risk-P166592",
+  "file": "worldbank/portfolio_risk_P166592.pdf",
+  "kind": "born-digital",
+  "pages": [
+   6
+  ],
+  "title": "Portfolio Risk Assessment Using Risk Index (Arabic version, P166592-...pdf)",
+  "publisher": "World Bank (Open Knowledge Repository)",
+  "source_url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/1ea84206-032f-493a-8a5d-fed941105128/content",
+  "landing_url": "https://openknowledge.worldbank.org/handle/10986/35490",
+  "retrieved": "2026-12-10",
+  "sha256": "98a2772892df1c3ecd86847c321df5f7fb884dd4b966d0862c1c8e9eafc7b94b",
+  "license": "CC BY 3.0 IGO",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/igo/",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-postal-9e64087f-p002",
+  "file": "boe/postal_9e64087f_p002.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "تنظيم مؤسسة البريد السعودي - قرار مجلس الوزراء رقم 78 وتاريخ 1423/3/29هـ",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=9e64087f-ab53-4939-96ec-5e308fe17858_Page_002.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/9e64087f-ab53-4939-96ec-5e308fe17858?lawId=0041fa37-4a6d-4b68-a9ab-a9a700f2e88f",
+  "retrieved": "2026-12-10",
+  "sha256": "36537f2639395277f82412b242ffba52ea721caf94439901c87d35fee9f124d3",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-postal-9e64087f-p003",
+  "file": "boe/postal_9e64087f_p003.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "تنظيم مؤسسة البريد السعودي - قرار مجلس الوزراء رقم 78 (ص 2)",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=9e64087f-ab53-4939-96ec-5e308fe17858_Page_003.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/9e64087f-ab53-4939-96ec-5e308fe17858?lawId=0041fa37-4a6d-4b68-a9ab-a9a700f2e88f",
+  "retrieved": "2026-12-10",
+  "sha256": "130db31b0c33e1f633fd9a19bcd4f289578263bb12858681f5ab9582b0e4076b",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-labor-98992b28-p002",
+  "file": "boe/labor_98992b28_p002.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام العمل - المرسوم الملكي رقم م/51 وتاريخ 1426/8/23هـ",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=98992b28-d032-4257-bda0-d80bf052c2cc_Page_002.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/98992b28-d032-4257-bda0-d80bf052c2cc?lawId=08381293-6388-48e2-8ad2-a9a700f2aa94",
+  "retrieved": "2026-12-10",
+  "sha256": "34351b3de292c9e5adab8da9b30c70e39f9a0a959762e15b597ada741418619c",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-labor-98992b28-p030",
+  "file": "boe/labor_98992b28_p030.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام العمل - النص (المادة 80-81)",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=98992b28-d032-4257-bda0-d80bf052c2cc_Page_030.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/98992b28-d032-4257-bda0-d80bf052c2cc?lawId=08381293-6388-48e2-8ad2-a9a700f2aa94",
+  "retrieved": "2026-12-10",
+  "sha256": "9f75843efae7e76f5425d8c88dbdbf02220d0b3f9e4b69bcff17207575082ef2",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-labor-98992b28-p045",
+  "file": "boe/labor_98992b28_p045.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام العمل - النص (المواد 124-128)",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=98992b28-d032-4257-bda0-d80bf052c2cc_Page_045.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/98992b28-d032-4257-bda0-d80bf052c2cc?lawId=08381293-6388-48e2-8ad2-a9a700f2aa94",
+  "retrieved": "2026-12-10",
+  "sha256": "87f0aeaabd651017d9c32f125881d360740dccf18c1a3b1a446db16026796062",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-aml-de0a1ac4-p001",
+  "file": "boe/aml_de0a1ac4_p001.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام مكافحة غسل الأموال - المرسوم الملكي رقم م/20 وتاريخ 1439/2/5هـ",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5_Page_001.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5?lawId=0657dfce-95f8-463a-9d87-aa3900ec7b51",
+  "retrieved": "2026-12-10",
+  "sha256": "263f4b42b8c2c9dad87f08fd98a32637204cd408940e0ce31f876f1139a3229b",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-aml-de0a1ac4-p010",
+  "file": "boe/aml_de0a1ac4_p010.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام مكافحة غسل الأموال - النص (المواد 15-17)",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5_Page_010.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5?lawId=0657dfce-95f8-463a-9d87-aa3900ec7b51",
+  "retrieved": "2026-12-10",
+  "sha256": "ddb607e5abcc157d629af5714e8c36d6e4dcbf5826e4dae05c8fdfa8b3585b8f",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-aml-de0a1ac4-p015",
+  "file": "boe/aml_de0a1ac4_p015.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام مكافحة غسل الأموال - النص (المواد 26-27، العقوبات)",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5_Page_015.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/de0a1ac4-7bf9-4893-aa50-aa3900ec7bf5?lawId=0657dfce-95f8-463a-9d87-aa3900ec7b51",
+  "retrieved": "2026-12-10",
+  "sha256": "702f9c29c869668160722709ff7394cd4bbfef7c105f6271e17b168a2de210db",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ },
+ {
+  "id": "boe-census-bf9fbb59-p001",
+  "file": "boe/census_bf9fbb59_p001.jpg",
+  "kind": "scan",
+  "pages": [
+   1
+  ],
+  "title": "نظام تعداد السكان العام - قرار مجلس الوزراء رقم 176 وتاريخ 1419/8/25هـ",
+  "publisher": "Bureau of Experts at the Council of Ministers (laws.boe.gov.sa), original-document scan",
+  "source_url": "https://laws.boe.gov.sa/BoeLaws/Laws/GetViewerImage/?imageFileName=bf9fbb59-7603-4949-91dd-7a5debdea52a_Page_001.jpg",
+  "landing_url": "https://laws.boe.gov.sa/BoeLaws/Laws/Viewer/bf9fbb59-7603-4949-91dd-7a5debdea52a?lawId=0fceb9eb-d143-4d87-8a47-a9a700f20f2e",
+  "retrieved": "2026-12-10",
+  "sha256": "fc21bcdef84ebfb380ec7117eca59cfbdaadd7c68f6b61026069059452bcdf68",
+  "license": "Saudi official legal text; Saudi Copyright Law Art. 4 (maintainer-approved basis)",
+  "license_url": "https://www.boe.gov.sa/en/Pages/TermsOfUse.aspx",
+  "redistribution": "download only (maintainer decision, ADR-0032): the file is not committed"
+ }
+]

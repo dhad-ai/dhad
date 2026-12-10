@@ -74,3 +74,9 @@ def test_search_normalization_can_change_retrieval(run: ModuleType) -> None:
     questions = [{"question": "اجازة", "doc": "d", "pages": [1]}]
     assert run.retrieval(passages, questions, normalize=False)["recall@1"] == 0.0
     assert run.retrieval(passages, questions, normalize=True)["recall@1"] == 1.0
+
+
+def test_an_image_has_no_text_layer_for_the_baseline(run: ModuleType, tmp_path: Path) -> None:
+    image = tmp_path / "scan.jpg"
+    image.write_bytes(b"\xff\xd8\xff")
+    assert run.extract_pypdfium2(image, (1,)) == {1: ""}

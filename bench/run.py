@@ -130,6 +130,8 @@ def extract_dhad(path: Path, pages: tuple[int, ...], ocr: Any) -> dict[int, str]
 def extract_pypdfium2(path: Path, pages: tuple[int, ...]) -> dict[int, str]:
     import pypdfium2 as pdfium
 
+    if path.suffix.lower() != ".pdf":  # a page image: no text layer without OCR
+        return dict.fromkeys(pages, "")
     pdf = pdfium.PdfDocument(str(path))
     try:
         out = {}

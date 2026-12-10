@@ -124,7 +124,7 @@ exclude = ["*.md"]
 [tool.mypy]
 strict = true
 python_version = "3.10"
-files = ["src", "scripts", "tests"]
+files = ["src", "scripts", "tests", "bench/metrics.py", "bench/run.py"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]

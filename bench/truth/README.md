@@ -25,6 +25,15 @@ Drafts are transcribed from the rendered page image and then verified.
   justification, and blank fill-in lines (`ــــــ`).
 - **Brackets and punctuation** in logical order: `(المصدر)`, `«...»`. List
   markers as printed (`-`, `•`, `■`, `١-`). A footnote marker as `(1)`.
+- **Dates and references with slashes** in the order they are read and typed
+  in Saudi documents, day first: `٥/٦/١٤٣٦هـ` (displayed with the year on the
+  left), `(أ/٩٠)`, `م/٢٠`. **Percentages** number first: `61%`, `75٪` (the
+  sign as printed). Superscript digits are written as ordinary digits (`م3`).
+- **Tatweel** is kept only where it is part of an abbreviation: `هـ`, `الـ`,
+  `لـ`, `بـ`.
+- **Logos** (the organization's logo and the text that is part of it, such as
+  a bilingual name on a sidebar) are left out like the emblem; a calligraphic
+  basmala at the top of a page is transcribed.
 - **Lines:** one line per printed line. Whitespace runs count as one space in
   the metrics, so line breaks and spacing do not change the score.
 - **Unsure:** a draft may mark a doubtful word with `[?]`; the maintainer

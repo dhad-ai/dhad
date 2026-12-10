@@ -127,7 +127,9 @@ Goal: better text from real scans (legal and government documents), measured bef
 ## Phase 6: benchmark (moved before integrations, ADR-0032)
 
 Plan. One command, `python bench/run.py`, writes every number with the dataset, versions and date next to it.
-- [ ] (d) Dataset: real Arabic government, legal and financial documents with an open license (source URL, license, sha256 in corpus/MANIFEST.yaml); candidates proposed to the maintainer, who approves each source
+- [x] (m0) bench/metrics.py: CER, WER, number recall, BM25, recall@k (tested; bench/ocr uses it)
+- [x] (d0) Sources approved by the maintainer: GASTAT, Saudi laws/official documents (Copyright Law Art. 4), World Bank CC BY items, KITAB-Bench download-only (ADR-0032)
+- [ ] (d) About 20 pages chosen (10 born-digital, 10 scanned), recorded in corpus/MANIFEST.yaml with source URL, license and sha256
 - [ ] (t) Ground truth: page text verified by the maintainer (never generated from dhad's output); questions with known answer pages for retrieval
 - [ ] (m1) Extraction: CER and word error rate of the page text per tool (dhad.load, plain pypdfium2, related tools run in their own environment with pinned versions)
 - [ ] (m2) Numbers, dates and amounts reproduced exactly (share of the ground truth's numbers found intact)

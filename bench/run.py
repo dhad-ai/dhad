@@ -3,6 +3,7 @@
     python bench/run.py                      # files already in bench/out/data
     python bench/run.py --download           # fetch missing files first (logged)
     python bench/run.py --ocr nuqta          # OCR provider for scanned pages
+    python bench/run.py --truth bench/out/review   # trial run on drafts (marked DRAFT)
 
 Inputs (committed):
 
@@ -16,6 +17,8 @@ Inputs (committed):
 Systems:
 
 * ``dhad``: ``dhad.load()`` (order repair, word spaces, OCR for pages that need it).
+* ``dhad+display``: the same text after ``dhad.normalize(profile="display")``,
+  the documented lossless clean-up (restores lam-alef stored alef-first).
 * ``pypdfium2``: the PDF's text layer as pypdfium2 returns it, nothing else:
   what a pipeline gets without dhad. Scanned pages give no text.
 
@@ -143,6 +146,13 @@ def extract_pypdfium2(path: Path, pages: tuple[int, ...]) -> dict[int, str]:
         pdf.close()
 
 
+def display(pages: dict[tuple[str, int], str]) -> dict[tuple[str, int], str]:
+    """dhad's output after ``normalize(profile="display")`` (nothing lossy)."""
+    import dhad
+
+    return {key: dhad.normalize(text, "display") for key, text in pages.items()}
+
+
 # ------------------------------------------------------------ scoring
 def score_pages(
     truth: dict[tuple[str, int], str], got: dict[tuple[str, int], str]
@@ -200,14 +210,14 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------ main
-def _ocr(name: str) -> Any:
+def _ocr(name: str, tessdata: Path | None = None) -> Any:
     import dhad.ocr
 
     if name == "none":
         return None
     if name == "nuqta":
         return dhad.ocr.nuqta()
-    return dhad.ocr.tesseract()
+    return dhad.ocr.tesseract(tessdata=tessdata) if tessdata else dhad.ocr.tesseract()
 
 
 def _versions() -> dict[str, str]:
@@ -223,14 +233,25 @@ def main() -> None:
     parser.add_argument("--download", action="store_true", help="fetch missing files (network)")
     parser.add_argument("--ocr", choices=["none", "tesseract", "nuqta"], default="none")
     parser.add_argument("--dataset", type=Path, default=BENCH / "dataset.json")
+    parser.add_argument(
+        "--truth",
+        type=Path,
+        default=BENCH / "truth",
+        help="truth folder; any other than bench/truth marks the run as a DRAFT (not citable)",
+    )
+    parser.add_argument("--questions", type=Path, default=BENCH / "questions.json")
+    parser.add_argument("--tessdata", type=Path, help="folder with ara.traineddata (no download)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     docs = load_dataset(args.dataset)
-    truth = truths(docs, BENCH / "truth")
-    qfile = BENCH / "questions.json"
+    draft = args.truth.resolve() != (BENCH / "truth").resolve() or (
+        args.questions.resolve() != (BENCH / "questions.json").resolve()
+    )
+    truth = truths(docs, args.truth)
+    qfile = args.questions
     questions = json.loads(qfile.read_text(encoding="utf-8")) if qfile.exists() else []
-    ocr = _ocr(args.ocr)
+    ocr = _ocr(args.ocr, args.tessdata)
 
     outputs: dict[str, dict[tuple[str, int], str]] = {"dhad": {}, "pypdfium2": {}}
     seconds: dict[str, float] = {"dhad": 0.0, "pypdfium2": 0.0}
@@ -244,9 +265,15 @@ def main() -> None:
                 pages = extract_pypdfium2(path, doc.pages)
             seconds[system] += time.perf_counter() - start
             outputs[system].update({(doc.id, n): t for n, t in pages.items()})
+    # dhad's documented use: load(), then the lossless "display" profile
+    # (it restores lam-alef stored alef-first, which load() leaves as found).
+    start = time.perf_counter()
+    outputs["dhad+display"] = display(outputs["dhad"])
+    seconds["dhad+display"] = seconds["dhad"] + time.perf_counter() - start
 
     report: dict[str, Any] = {
         "date": datetime.date.today().isoformat(),
+        "draft": draft,
         "versions": _versions(),
         "ocr": args.ocr,
         "machine": f"{platform.system()} {platform.machine()} py{platform.python_version()}",
@@ -265,11 +292,14 @@ def main() -> None:
             else {},
             "rows": rows,
         }
-    out = BENCH / "out" / f"results-{report['date']}.json"
+    suffix = "-draft" if draft else ""
+    out = BENCH / "out" / f"results-{report['date']}{suffix}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
     when = f"{report['date']}; {report['versions']}; OCR {args.ocr}; {report['machine']}"
+    if draft:
+        print("> DRAFT: unverified truth or questions. Do not cite these numbers.\n")
     print(f"## dhad benchmark ({when})\n")
     columns = ["system", "pages", "CER", "WER", "numbers intact", "recall@1", "recall@5",
                "recall@5 (search)", "seconds"]  # fmt: skip

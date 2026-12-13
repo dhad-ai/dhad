@@ -129,8 +129,18 @@ Goal: better text from real scans (legal and government documents), measured bef
 Plan. One command, `python bench/run.py`, writes every number with the dataset, versions and date next to it.
 - [x] (m0) bench/metrics.py: CER, WER, number recall, BM25, recall@k (tested; bench/ocr uses it)
 - [x] (d0) Sources approved by the maintainer: GASTAT, Saudi laws/official documents (Copyright Law Art. 4), World Bank CC BY items, KITAB-Bench download-only (ADR-0032)
-- [ ] (d) About 20 pages chosen (10 born-digital, 10 scanned), recorded in corpus/MANIFEST.yaml with source URL, license and sha256
+- [x] (d) 20 pages from 15 documents in bench/dataset.json (11 born-digital, 9 scanned), download only (maintainer's choice), URL, license and sha256 per file
+- [x] (t0) 20 drafts transcribed from page images only (bench/out/review, not committed); transcription rules in bench/truth/README.md
 - [ ] (t) Ground truth: page text verified by the maintainer (never generated from dhad's output); questions with known answer pages for retrieval
+- [x] (t1) Trial run on the unverified drafts (`--truth bench/out/review`, output marked DRAFT, numbers not citable). Runner gained `--truth`, `--questions`, `--tessdata` and the `dhad+display` system (load + lossless "display" profile). Defects it surfaced in dhad, to confirm on verified truth (Phase 6b candidates):
+  - rebuilt order (`order.rebuilt_from_positions`) splits dotted numbers (4.2.2 -> "2. 4.2"), inserts spaces inside words, swaps letters
+  - brackets not mirrored in RTL text from the text layer (")المصدر")
+  - punctuation lands on the wrong side of numbers (",2022" ".2.11")
+  - combining marks detached from their letters or moved to another word (tanween, shadda, damma)
+  - lam-alef stored alef-first inside words (خالل for خلال) is left alone by design (ADR-0024); it is the largest single error class on GASTAT/World Bank pages, and not fixable by rule (سالمة / سلامة are both words)
+  - source defects shared by both systems: kashida stored as extra alefs (مساااح), glyph mapped to the wrong letter (الرياو)
+  - Tesseract `ara` misreads most Arabic-Indic digits on the BOE scans (as in Phase 5b)
+  - open: whether running headers and page numbers belong in the truth (drafts are not consistent)
 - [ ] (m1) Extraction: CER and word error rate of the page text per tool (dhad.load, plain pypdfium2, related tools run in their own environment with pinned versions)
 - [ ] (m2) Numbers, dates and amounts reproduced exactly (share of the ground truth's numbers found intact)
 - [ ] (m3) Retrieval: recall@k for the questions, BM25 (pure Python, no model download) with and without dhad's normalization and chunking

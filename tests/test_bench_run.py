@@ -80,3 +80,8 @@ def test_an_image_has_no_text_layer_for_the_baseline(run: ModuleType, tmp_path: 
     image = tmp_path / "scan.jpg"
     image.write_bytes(b"\xff\xd8\xff")
     assert run.extract_pypdfium2(image, (1,)) == {1: ""}
+
+
+def test_display_system_restores_lam_alef_stored_alef_first(run: ModuleType) -> None:
+    swapped = "األداء"  # alef, hamza-alef, lam: as some PDFs store it
+    assert run.display({("d", 1): swapped}) == {("d", 1): "الأداء"}

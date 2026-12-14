@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import bisect
 import itertools
+import math
 from dataclasses import dataclass
 
 from dhad.order.detect import is_arabic_letter
@@ -158,12 +159,64 @@ def pair_brackets(line: str) -> str:
 
 NUMBER_GAP = 0.75  # a gap inside a number is a break only if this wide, x the line's word gaps
 
+# Word gaps for the whole page. Producers (Chrome, LibreOffice) put the text
+# layer's spaces on the wrong line or leave some out, so the count per line is
+# often wrong, while the count for the page is close. Gaps between words and
+# gaps inside words are two separate groups on such pages: the
+# page's gaps, widest first, fall by a clear step where the word gaps end. That
+# step is looked for near the page's count of spaces; the line's gaps at or
+# above it are its word breaks. With no clear step, each line takes its count.
+# Gaps are measured in the line's typical glyph advance (its median), which
+# scales with the type size even where pdfium reports a font size of 1.
+PAGE_GAP_STEP = 1.3  # the widest gap inside words is at least this much narrower than word gaps
+SPACE_COUNT_SLACK = 0.25  # the step lies within this share of the page's count of spaces
+_GAP_FLOOR = 0.05  # advances; narrower gaps (joined letters, kerning) count as this: no false step
 
-def _breaks(items: list[Glyph], n_spaces: int) -> set[int]:
-    """Indexes ``k`` of the gaps after ``items[k]`` that are word breaks."""
+
+def _advance(items: list[Glyph]) -> float:
+    """The line's median glyph advance, the unit of its gaps."""
+    widths = sorted(g.right - g.left for g in items)
+    return max(widths[len(widths) // 2], 0.01) if widths else 1.0
+
+
+def _gaps(items: list[Glyph]) -> list[tuple[float, int]]:
+    """``(gap, k)`` for the gap after each ``items[k]`` that is not inside a number."""
+    return [
+        (items[k + 1].ink_left - items[k].ink_right, k)
+        for k in range(len(items) - 1)
+        if not _in_number(items, k)
+    ]
+
+
+def page_word_gap(lines: list[list[Glyph]], n_spaces: int) -> float | None:
+    """The narrowest word gap (in glyph advances) on the page, or None if unclear."""
+    widths = sorted(
+        (max(gap / _advance(items), _GAP_FLOOR) for items in lines for gap, _ in _gaps(items)),
+        reverse=True,
+    )
+    low = max(1, int((1 - SPACE_COUNT_SLACK) * n_spaces))
+    high = min(len(widths) - 1, math.ceil((1 + SPACE_COUNT_SLACK) * n_spaces))
+    best, cut = PAGE_GAP_STEP, None
+    for c in range(low, high + 1):  # c word gaps: widths[:c]
+        step = widths[c - 1] / widths[c]
+        if step >= best:
+            best, cut = step, c
+    return None if cut is None else widths[cut - 1]
+
+
+def _breaks(items: list[Glyph], n_spaces: int, word_gap: float | None = None) -> set[int]:
+    """Indexes ``k`` of the gaps after ``items[k]`` that are word breaks.
+
+    ``word_gap`` (glyph advances), if given, is the page's narrowest word gap:
+    every gap that wide is a break, whatever ``n_spaces`` says.
+    """
     gaps = [(items[k + 1].ink_left - items[k].ink_right, k) for k in range(len(items) - 1)]
-    words = sorted((g for g in gaps if not _in_number(items, g[1])), reverse=True)
-    chosen = _word_gaps(words[:n_spaces])
+    words = sorted(_gaps(items), reverse=True)
+    if word_gap is not None:
+        unit = _advance(items)
+        chosen = [g for g in words if g[0] / unit >= word_gap]
+    else:
+        chosen = _word_gaps(words[:n_spaces])
     if chosen:
         # Numbers separated by real spaces ("100 200", "1, 2", "5 - 6"): a gap inside
         # a number as wide as the line's word gaps is a word gap too.
@@ -176,7 +229,9 @@ def _breaks(items: list[Glyph], n_spaces: int) -> set[int]:
             if _in_number(items, g[1])
             and items[g[1] + 1].left - items[g[1]].right >= NUMBER_GAP * typical
         ]
-        if numbers:
+        if numbers and word_gap is not None:
+            chosen = chosen + numbers
+        elif numbers:
             chosen = _word_gaps(sorted(words + numbers, reverse=True)[:n_spaces])
     return {k for _, k in chosen}
 
@@ -214,11 +269,12 @@ def rebuild_lines_detail(
         nearest = min((k for k in (j - 1, j) if 0 <= k < len(keys)), key=lambda k: abs(keys[k] + y))
         left, right = extents[nearest]
         space_counts[nearest] += left < x < right
+    rows = [sorted(line, key=lambda g: (g.left + g.right) / 2) for line in lines]
+    word_gap = page_word_gap(rows, sum(space_counts))
     out: list[str] = []
     ambiguous: list[int] = []
-    for number, (line, n_spaces) in enumerate(zip(lines, space_counts, strict=True)):
-        items = sorted(line, key=lambda g: (g.left + g.right) / 2)
-        breaks = _breaks(items, n_spaces)
+    for number, (items, n_spaces) in enumerate(zip(rows, space_counts, strict=True)):
+        breaks = _breaks(items, n_spaces, word_gap)
         visual: list[str] = []
         for k, g in enumerate(items):
             rtl = any(is_arabic_letter(c) for c in g.text)

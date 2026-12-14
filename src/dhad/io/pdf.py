@@ -7,11 +7,13 @@ process (``dhad.io.worker``) and be turned into a ``RawPage`` by the caller.
 from __future__ import annotations
 
 import ctypes
+import math
 import unicodedata
 from collections.abc import Callable
 from typing import Any
 
 from dhad.errors import InputError, MissingExtraError
+from dhad.io.geometry import LINE_GAP
 
 __all__ = [
     "insert_spaces",
@@ -186,6 +188,199 @@ def insert_spaces(items: list[Item], threshold: float) -> tuple[str, int]:
     return "".join(out).replace("\r\n", "\n").replace("\r", "\n"), inserted
 
 
+# Repeated span text. A producer can draw one cluster with several glyphs (seen
+# in LibreOffice 26.8 with Noto Naskh Arabic: damma, dots and body of «ت\u064f», each
+# its own text object) and give the cluster's text once, in an ActualText span
+# around them (PDF marked content). pdfium 159 gives that text again for some of
+# the span's later glyphs, so letters come out doubled («ت\u064fت\u064fطبق»). The objects
+# of one marked-content span share one mark handle in pdfium, which tells one
+# span with three glyphs from two neighbouring spans with the same text («يي»).
+# pdfium gives a span's characters the box of the one object they came from
+# (the dots of «ش», say), so they get the box of the whole span: its glyphs
+# together are what is drawn for them.
+
+#: Characters left out of the text (repeats), and the ``(left, right)`` extent of
+#: the span of each character that lies in an ActualText span.
+Spans = tuple[set[int], dict[int, tuple[float, float]]]
+
+
+MAX_CLUSTER_LETTERS = 2  # a span of at most this many letters (and marks) is one cluster
+
+
+def _actual_text_span(obj: Any, pdfium_c: Any) -> tuple[int, str] | None:
+    """The innermost ActualText span around a text object (the one whose text
+    pdfium gives): its mark handle and its text, or None."""
+    size = ctypes.c_ulong()
+    found = None
+    for m in range(pdfium_c.FPDFPageObj_CountMarks(obj)):  # outermost first
+        mark = pdfium_c.FPDFPageObj_GetMark(obj, m)
+        if mark and pdfium_c.FPDFPageObjMark_GetParamStringValue(
+            mark, b"ActualText", None, 0, ctypes.byref(size)
+        ):
+            found = mark, size.value
+    if found is None:
+        return None
+    mark, length = found
+    buffer = (ctypes.c_ushort * (length // 2 + 1))()
+    pdfium_c.FPDFPageObjMark_GetParamStringValue(
+        mark, b"ActualText", buffer, length, ctypes.byref(size)
+    )
+    text = bytes(buffer).decode("utf-16-le", errors="replace").rstrip("\0")
+    return int(ctypes.cast(mark, ctypes.c_void_p).value or 0), text
+
+
+def _is_cluster(text: str) -> bool:
+    """Whether a span's text is one cluster (a letter, a lam-alef, with marks):
+    spans around whole words or headings (tagged PDFs) say nothing about where
+    each letter is drawn."""
+    return 0 < sum(1 for ch in text if not _is_mark(ch)) <= MAX_CLUSTER_LETTERS
+
+
+def _span_extents(page: Any, pdfium_c: Any) -> dict[int, tuple[float, float]] | None:
+    """The horizontal ink extent of each cluster span on the page; None if the
+    page has no ActualText span at all."""
+    extents: dict[int, tuple[float, float]] = {}
+    any_span = False
+    left, bottom, right, top = (ctypes.c_float() for _ in range(4))
+    for k in range(pdfium_c.FPDFPage_CountObjects(page)):
+        obj = pdfium_c.FPDFPage_GetObject(page, k)
+        if pdfium_c.FPDFPageObj_GetType(obj) == pdfium_c.FPDF_PAGEOBJ_FORM:
+            any_span = True  # spans inside forms: look at the characters
+            continue
+        if pdfium_c.FPDFPageObj_GetType(obj) != pdfium_c.FPDF_PAGEOBJ_TEXT:
+            continue
+        span = _actual_text_span(obj, pdfium_c)
+        if span is None:
+            continue
+        any_span = True
+        if not _is_cluster(span[1]) or not pdfium_c.FPDFPageObj_GetBounds(
+            obj, ctypes.byref(left), ctypes.byref(bottom), ctypes.byref(right), ctypes.byref(top)
+        ):
+            continue
+        a, b = extents.get(span[0], (left.value, right.value))
+        extents[span[0]] = (min(a, left.value), max(b, right.value))
+    return extents if any_span else None
+
+
+def _spans(page: Any, textpage: Any, count: int, pdfium_c: Any) -> Spans:
+    """Characters to leave out, and the extent of each character of a cluster span.
+
+    Left out: the characters of a text object of a span that repeat exactly what
+    the span's first object gave, and the line break or space pdfium generated
+    next to them (it jumped back to draw them).
+    """
+    text_object = getattr(pdfium_c, "FPDFText_GetTextObject", None)
+    if text_object is None:  # pragma: no cover - older pdfium builds
+        return set(), {}
+    extents = _span_extents(page, pdfium_c)
+    if extents is None:
+        return set(), {}
+    first: dict[int, int] = {}
+    pieces: dict[tuple[int, int], list[int]] = {}
+    extent_of: dict[int, tuple[float, float]] = {}
+    for i in range(count):
+        obj = text_object(textpage, i)
+        if not obj:
+            continue  # generated characters (line breaks, some spaces)
+        span = _actual_text_span(obj, pdfium_c)
+        if span is None:
+            continue
+        address = int(ctypes.cast(obj, ctypes.c_void_p).value or 0)
+        first.setdefault(span[0], address)
+        pieces.setdefault((span[0], address), []).append(i)
+        if span[0] in extents:
+            extent_of[i] = extents[span[0]]
+
+    def text(indices: list[int]) -> str:
+        return "".join(chr(pdfium_c.FPDFText_GetUnicode(textpage, i)) for i in indices)
+
+    repeats: set[int] = set()
+    for (span_id, address), indices in pieces.items():
+        if address != first[span_id] and text(indices) == text(pieces[span_id, first[span_id]]):
+            repeats.update(indices)
+    return repeats | _generated_next_to(repeats, textpage, count, pdfium_c), extent_of
+
+
+def _run(keep: Callable[[int], bool], j: int, step: int) -> list[int]:
+    """Up to two consecutive indices from ``j`` in direction ``step`` (a space,
+    or a CR LF line break) for which ``keep`` holds."""
+    out: list[int] = []
+    while len(out) < 2 and keep(j):
+        out.append(j)
+        j += step
+    return out
+
+
+def _generated_next_to(repeats: set[int], textpage: Any, count: int, pdfium_c: Any) -> set[int]:
+    """Generated characters right before each run of repeats (else right after),
+    or one of two spaces around a run: what is left when the run is taken out."""
+
+    def space(j: int) -> bool:
+        return 0 <= j < count and chr(pdfium_c.FPDFText_GetUnicode(textpage, j)) == " "
+
+    def generated(j: int) -> bool:
+        return (
+            0 <= j < count and j not in repeats and bool(pdfium_c.FPDFText_IsGenerated(textpage, j))
+        )
+
+    out: set[int] = set()
+    for start in sorted(i for i in repeats if i - 1 not in repeats):
+        end = start
+        while end + 1 in repeats:
+            end += 1
+        side = _run(generated, start - 1, -1) or _run(generated, end + 1, 1)
+        if not side and space(start - 1) and space(end + 1):
+            side = [end + 1]  # a repeat between two spaces: keep one space
+        out.update(side)
+    return out
+
+
+def _text_without(textpage: Any, count: int, skipped: set[int]) -> str:
+    """The page's text, leaving out the characters at the ``skipped`` indices."""
+    parts: list[str] = []
+    start = 0
+    for index in [*sorted(skipped), count]:
+        if index > start:
+            parts.append(textpage.get_text_range(start, index - start))
+        start = index + 1
+    return "".join(parts)
+
+
+# Marks in a jumbled text layer. A mark usually follows its base letter in text
+# order. Where the layer is jumbled (seen in Chrome output), the character before
+# a mark can be another letter: «ي\u064fنشر» would be rebuilt as «ينش\u064fر». A mark drawn
+# outside the box of the glyph before it goes to the glyph it is drawn over.
+MARK_REACH = 0.15  # times the font size: a mark this far outside a glyph's box is still over it
+
+
+def _over(glyph: list[Any], x: float) -> bool:
+    """Whether ``x`` lies over the advance box of ``glyph``."""
+    reach = MARK_REACH * glyph[6]
+    return bool(glyph[1] - reach <= x <= glyph[2] + reach)
+
+
+def _attach_stray_marks(
+    glyphs: list[list[Any]], stray: list[tuple[str, float, float, float, int]]
+) -> None:
+    """Attach each stray mark to the glyph of its line it is drawn over, else to
+    the glyph before it in text order."""
+    rows: dict[int, list[int]] = {}
+    for k, g in enumerate(glyphs):
+        rows.setdefault(round(g[5]), []).append(k)
+    for ch, ink_left, ink_right, baseline, before in stray:
+        x = (ink_left + ink_right) / 2
+        reach = math.ceil(LINE_GAP * glyphs[before][6])
+        near = [
+            k
+            for row in range(round(baseline) - reach, round(baseline) + reach + 1)
+            for k in rows.get(row, ())
+            if abs(glyphs[k][5] - baseline) < LINE_GAP * glyphs[k][6] and _over(glyphs[k], x)
+        ]
+        base = glyphs[min(near, key=lambda k: abs((glyphs[k][1] + glyphs[k][2]) / 2 - x))
+                      if near else before]  # fmt: skip
+        base[0] += ch
+
+
 def read_page(
     doc: Any, index: int, *, with_glyphs: bool = False, max_chars: int = 100_000
 ) -> dict[str, Any]:
@@ -200,13 +395,16 @@ def read_page(
     count = textpage.count_chars()
     if count > max_chars:
         return {"too_large": count}
-    stored = textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n")
+    repeats, extent_of = _spans(page, textpage, count, pdfium_c)
+    stored = _text_without(textpage, count, repeats) if repeats else textpage.get_text_range()
+    stored = stored.replace("\r\n", "\n").replace("\r", "\n")
     images = sum(1 for _ in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE]))
 
     # One pass over the characters, in text order (the order of ``stored``).
     items: list[Item] = []
     glyphs: list[list[Any]] = []
     spaces: list[tuple[float, float]] = []
+    stray: list[tuple[str, float, float, float, int]] = []  # marks not over their base
     map_errors = 0
     origin_x, origin_y = ctypes.c_double(), ctypes.c_double()
 
@@ -214,6 +412,8 @@ def read_page(
         return chr(pdfium_c.FPDFText_GetUnicode(textpage, j)) if 0 <= j < count else ""
 
     for i in range(count):
+        if i in repeats:
+            continue
         ch = chr(pdfium_c.FPDFText_GetUnicode(textpage, i))
         if pdfium_c.FPDFText_IsGenerated(textpage, i) or ch in "\r\n":
             items.append((ch, None, True))
@@ -232,17 +432,28 @@ def read_page(
                 spaces.append((origin_x.value, origin_y.value))
             continue
         ink_left, _, ink_right, _ = textpage.get_charbox(i)
+        if i in extent_of:
+            ink_left, ink_right = extent_of[i]
         items.append((ch, (ink_left, ink_right, origin_y.value, size), False))
         if with_glyphs:
             left, _, right, _ = textpage.get_charbox(i, loose=True)
+            if i in extent_of:
+                left, right = extent_of[i]
             if glyphs:
                 prev = glyphs[-1]
                 same_box = abs(left - prev[1]) < 0.01 and abs(right - prev[2]) < 0.01
-                if unicodedata.category(ch).startswith("M") or same_box:
+                is_mark = unicodedata.category(ch).startswith("M")
+                if is_mark and not _over(prev, (ink_left + ink_right) / 2):
+                    stray.append((ch, ink_left, ink_right, origin_y.value, len(glyphs) - 1))
+                    continue
+                if is_mark or same_box:
                     prev[0] += ch  # mark or ligature part: stays with its base, logical order
-                    prev[3], prev[4] = min(prev[3], ink_left), max(prev[4], ink_right)
+                    if same_box:  # marks overhang: gaps between words are measured from letters
+                        prev[3], prev[4] = min(prev[3], ink_left), max(prev[4], ink_right)
                     continue
             glyphs.append([ch, left, right, ink_left, ink_right, origin_y.value, size])
+    if stray:
+        _attach_stray_marks(glyphs, stray)
 
     threshold = space_threshold(space_gaps_of(items))
     spaced_text, inserted = stored, 0

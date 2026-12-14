@@ -5,7 +5,10 @@ These tests use synthetic RawPage values, so the expected text is known exactly.
 
 from __future__ import annotations
 
+import re
 import warnings
+from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -336,6 +339,39 @@ def test_repair_order_false_never_rebuilds() -> None:
     assert p.text == layer
 
 
+def test_spaces_counted_on_the_wrong_lines_do_not_move_word_breaks() -> None:
+    # Chrome and LibreOffice put some spaces on the wrong line and leave some
+    # out: the page's word gaps, not each line's count, decide where words end.
+    lines = ["ذهب الطالب إلى المدرسة صباحا.", "قرأ الكتاب كله."]
+    glyphs, spaces = glyphs_for(lines)
+    first = [s for s in spaces if s[1] == 800.0]
+    (moved, kept) = [s for s in spaces if s[1] < 800.0]
+    shuffled = (*first, (moved[0], 800.0), kept)  # 5 spaces counted on line 1, 1 on line 2
+    assert rebuild_lines(glyphs, shuffled) == (lines, 0)
+
+
+def test_page_word_gap_is_the_step_between_word_gaps_and_gaps_in_words() -> None:
+    from dhad.io.geometry import page_word_gap
+
+    def line(gaps: list[float]) -> list[Glyph]:
+        out, x = [], 0.0
+        for gap in [0.0, *gaps]:
+            x += gap
+            out.append(Glyph("ب", x, x + 6.0, x, x + 6.0, 800.0, 12.0))
+            x += 6.0
+        return out
+
+    clear = [line([0.0, 0.6, 0.0, 2.4, 0.1, 2.0, 0.5, 2.6])]  # word gaps 2.0+, letters 0.6-
+    assert page_word_gap(clear, 3) == pytest.approx(2.0 / 6.0)
+    assert page_word_gap(clear, 2) == pytest.approx(2.0 / 6.0)  # count a little off: same
+    even = [line([0.0, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0])]  # no step: each line takes its count
+    assert page_word_gap(even, 3) is None
+    # Many joined letters (gap 0) and a few narrow gaps in words: no false step
+    # between the narrow gaps and zero.
+    joined = [line([2.0] * 10 + [0.4] * 3 + [0.0] * 30)]
+    assert page_word_gap(joined, 10) == pytest.approx(2.0 / 6.0)
+
+
 def test_more_spaces_than_word_gaps_do_not_split_words() -> None:
     from dhad.io.geometry import _word_gaps
 
@@ -437,7 +473,132 @@ def test_chrome_pdf_fixture_is_rebuilt_without_losing_or_doubling_letters() -> N
     assert Counter(re.sub(r"\s", "", p.text)) == Counter(re.sub(r"\s", "", truth))
     words = Counter(truth.split())
     kept = sum(min(n, Counter(p.text.split())[w]) for w, n in words.items())
-    assert kept >= 0.6 * sum(words.values())  # regression floor; word spacing is item 2b
+    assert kept >= 0.95 * sum(words.values())  # regression floor (measured: 147 of 148)
+    assert (
+        "ي\u064fنشر" in p.text and "يوما\u064b" in p.text
+    )  # marks stay on the letter they are drawn over
+
+
+def _letters(text: str) -> Counter[str]:
+    """Non-space characters, with ( and ) counted as one (mirroring is not doubling)."""
+    return Counter(re.sub(r"\s", "", text).replace(")", "("))
+
+
+def test_libreoffice_text_layer_gives_each_character_once() -> None:
+    # LibreOffice wraps a cluster drawn with several glyphs (damma, dots, body of
+    # «ت\u064f») in one ActualText span; pdfium repeats the span's text for some of
+    # its glyphs. Each span's text must come out once.
+    from dhad.io.pdf import open_pdf, read_page
+
+    folder = Path(__file__).parent / "data" / "review"
+    truth = (folder / "regulation_16.txt").read_text(encoding="utf-8")
+    doc = open_pdf(str(folder / "regulation_16.libreoffice.pdf"), None)
+    data = read_page(doc, 0, with_glyphs=True)
+    assert _letters(data["stored_text"]) == _letters(truth)
+    assert _letters("".join(g[0] for g in data["glyphs"])) == _letters(truth)
+
+
+def _tiny_pdf(path: Path, content: bytes, form: bytes = b"") -> str:
+    """A one-page PDF (Helvetica) with the given content stream, and ``/Fm1`` if given."""
+    xobject = b"/XObject << /Fm1 6 0 R >> " if form else b""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources"
+        b" << /Font << /F1 5 0 R >> " + xobject + b">> /Contents 4 0 R >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    if form:
+        objects.append(
+            b"<< /Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources"
+            b" << /Font << /F1 5 0 R >> >> /Length %d >>\nstream\n"
+            % len(form)
+            + form
+            + b"\nendstream"
+        )
+    out, offsets = b"%PDF-1.7\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    path.write_bytes(out)
+    return str(path)
+
+
+def _show(x: int, text: bytes, y: int = 700) -> bytes:
+    return b"BT /F1 12 Tf %d %d Td (%s) Tj ET " % (x, y, text)
+
+
+def _read(path: str) -> dict[str, object]:
+    from dhad.io.pdf import open_pdf, read_page
+
+    return read_page(open_pdf(path, None), 0, with_glyphs=True)
+
+
+CLUSTER = b"/Span <</ActualText (Z)>> BDC " + _show(300, b"z") + b"EMC "
+
+
+def test_nested_actual_text_spans_keep_every_inner_text(tmp_path: Path) -> None:
+    # pdfium gives the innermost span's text: P and Q are two spans, not one.
+    inner = (
+        b"/Span <</ActualText (P)>> BDC " + _show(100, b"x") + b"EMC "
+        b"/Span <</ActualText (Q)>> BDC " + _show(110, b"y") + b"EMC "
+    )
+    for outer in (b"WORD", b"PQ"):
+        content = b"/Span <</ActualText (" + outer + b")>> BDC " + inner + b"EMC " + CLUSTER
+        data = _read(_tiny_pdf(tmp_path / "nested.pdf", content))
+        assert "P" in data["stored_text"] and "Q" in data["stored_text"]  # type: ignore[operator]
+
+
+def test_text_drawn_twice_from_a_form_is_kept(tmp_path: Path) -> None:
+    form = _show(100, b"x", 600) + _show(110, b"y", 600)
+    content = (
+        b"/Span <</ActualText (P)>> BDC /Fm1 Do EMC q 1 0 0 1 0 -100 cm "
+        b"/Span <</ActualText (Q)>> BDC /Fm1 Do EMC Q " + CLUSTER
+    )
+    path = _tiny_pdf(tmp_path / "form.pdf", content, form)
+    from dhad.io.pdf import _pdfium
+
+    pdfium, _ = _pdfium()
+    layer = pdfium.PdfDocument(path)[0].get_textpage().get_text_range()
+    # pdfium gives the form's own text twice (no ActualText inside forms): kept.
+    assert _read(path)["stored_text"] == layer.replace("\r\n", "\n")
+
+
+def test_libreoffice_repeats_leave_no_stray_line_breaks() -> None:
+    # pdfium jumps back to give a repeat, with a generated line break before it.
+    folder = Path(__file__).parent / "data" / "review"
+    from dhad.io.pdf import open_pdf, read_page
+
+    data = read_page(open_pdf(str(folder / "regulation_16.libreoffice.pdf"), None), 0)
+    from dhad.io.pdf import _pdfium
+
+    pdfium, _ = _pdfium()
+    raw = pdfium.PdfDocument(str(folder / "regulation_16.libreoffice.pdf"))[0].get_textpage()
+    layer = raw.get_text_range().replace("\r\n", "\n")
+    assert data["stored_text"].count("\n") < layer.count("\n")
+    assert "  " not in data["stored_text"]
+
+
+def test_libreoffice_pdf_fixture_loses_and_doubles_no_letters() -> None:
+    import dhad
+
+    folder = Path(__file__).parent / "data" / "review"
+    truth = (folder / "regulation_16.txt").read_text(encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        (p,) = dhad.load(folder / "regulation_16.libreoffice.pdf").pages
+    assert _letters(p.text) == _letters(truth)
+    words = Counter(truth.split())
+    kept = sum(min(n, Counter(p.text.split())[w]) for w, n in words.items())
+    assert kept >= 0.95 * sum(words.values())  # regression floor (measured: 148 of 148)
 
 
 @pytest.mark.parametrize(

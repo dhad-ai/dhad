@@ -152,13 +152,13 @@ Plan. One command, `python bench/run.py`, writes every number with the dataset, 
 - [x] Fixture tests/data/review/regulation_16.txt; Chrome PDF + make_pdfs.py (versions recorded)
 - [x] Reproduced: fix_order whole text 16/16, each line alone 0/16, pooled kind 16/16, forced kind reverses a logical heading; search profile keeps ٫ ٬ ٪
 - [x] Chrome PDF: 104/148 Arabic words intact (70%), no duplicated characters
-- [ ] (1) fix_order_many / diagnose_order_many: proposal sent, waiting for approval
+- [x] (1) fix_order_many / diagnose_order_many (maintainer approved 2026-12-14): 16/16 on the fixture, mixed batch keeps the 3 logical items, property tests
 - [ ] (2a) Duplicated letters in LibreOffice PDFs: needs LibreOffice installed (asked)
 - [ ] (2b) Word segmentation in rebuilt lines: Chrome boxes leave gaps between joined letters; an ink-connectivity prototype did not help yet; method still open
 - [ ] (2c) LibreOffice PDF fixture
-- [ ] (2d) reportlab + arabic_reshaper + python-bidi recipe: python-bidi is LGPL-3.0, asked before running it; dhad's own UAX #9 round trip keeps 87% correct
-- [ ] (3) separators_to_ascii in the search profile: proposal sent, waiting for approval
-- [ ] ADR-0033 (load() rebuilds damaged text layers, committed 2026-12-14 before this review): behaviour change after 0.1.0a1, waiting for approval
+- [x] (2d) reportlab 5.1.3 + arabic-reshaper 3.1.0 + python-bidi 0.6.12 (scratch env, approved; nothing committed): pdfium returns the Arabic in logical order but number and Latin runs keep visual-order edges (%87, .2026, "(PORTAL ("); the page is judged logical and kept. Same class as the Phase 6 trial's punctuation-side defect (Phase 6 (t1)); tracked there for Phase 6b. Harakat are lost by arabic_reshaper's default delete_harakat, not by dhad
+- [x] (3) separators_to_ascii in the search profile (approved; ADR-0034, CHANGELOG, Manifest mismatch test)
+- [x] ADR-0033 (load() rebuilds damaged text layers): maintainer approved 2026-12-14
 
 ## Phase 6b: number and date integrity check (only if Phase 6 shows the need)
 - [ ] not started

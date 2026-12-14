@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - `fix_order_many(items)` and `diagnose_order_many(items)`: order repair for a
   document held as many items, with evidence pooled across them; items whose
   own text is logical are kept (docs/order.md).
+- `load(ocr=...)`: an OCR'd page with dates that cannot exist (month 77, year
+  6771: misread digits) gets the warning `ocr.suspect_numbers`; the text is not
+  changed (docs/ocr.md, ADR-0036).
 
 ### Changed
 

@@ -162,7 +162,10 @@ Plan. One command, `python bench/run.py`, writes every number with the dataset, 
 - [x] ADR-0033 (load() rebuilds damaged text layers): maintainer approved 2026-12-14
 
 ## Phase 6b: number and date integrity check (only if Phase 6 shows the need)
-- [ ] not started
+- [x] Measured (OCR on, tessdata_best, provisional truth): numbers intact on text-layer pages (one exception: list markers 1-3 lost on portfolio p6); on the BOE scans Tesseract misreads most Arabic-Indic digits, up to every number on a page
+- [x] Plan approved by the maintainer (2026-12-14): report, never correct. `ocr.suspect_numbers` on OCR'd pages with dates that cannot exist (dhad/io/dates.py, ADR-0036, docs/ocr.md "Numbers and dates"); calibrated: no warning on the truth texts or on 293 dates in private text layers; all 4 OCR'd pages with marked dates flagged
+- [x] Fresh review: no blocker; should-fix fixed (a marker followed by tatweel, harakat, Persian/Urdu letters or digits no longer counts; day and month at most two digits; calibration numbers in ADR-0036 labelled internal), nits fixed (bidi isolates around the marker, softer message, more tests)
+- [ ] Open: list markers lost on portfolio p6 (text layer); punctuation on the wrong side of numbers (Phase 6 t1, review 2d)
 
 ## Phase 7: integrations and CLI
 - [ ] not started

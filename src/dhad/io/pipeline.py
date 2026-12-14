@@ -23,6 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dhad.errors import OrderRepairError, OrderRepairWarning
+from dhad.io.dates import find_dates, is_plausible_date
 from dhad.io.geometry import Glyph, has_columns, rebuild_lines, rebuild_lines_detail
 from dhad.io.verdict import judge
 from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
@@ -381,8 +382,9 @@ def ocr_page(
     The order of the OCR text is diagnosed and repaired only if it is confidently
     reversed (some engines emit visual order); the verdict comes from the same
     rules as a text layer. The issues that made the
-    page need OCR are kept, followed by ``ocr.applied`` and, if the engine was
-    unsure, ``ocr.low_confidence``.
+    page need OCR are kept, followed by ``ocr.applied``, ``ocr.low_confidence``
+    if the engine was unsure, and ``ocr.suspect_numbers`` if the text has dates
+    that cannot exist (the text is not changed).
     """
     detail: list[tuple[str, str | int | float]] = [("provider", provider)]
     if confidence is not None:
@@ -424,7 +426,33 @@ def ocr_page(
                 detail=(("confidence", round(confidence, 1)), ("threshold", OCR_LOW_CONFIDENCE)),
             )
         )
+    suspect = _suspect_numbers(text)
+    if suspect is not None:
+        issues.append(suspect)
     return Page(number=page.number, text=text, verdict=verdict, issues=tuple(issues), source="ocr")
+
+
+#: At most this many impossible dates are quoted in ocr.suspect_numbers.
+SUSPECT_EXAMPLES = 3
+
+
+def _suspect_numbers(text: str) -> Issue | None:
+    """``ocr.suspect_numbers`` if OCR text has dates that cannot exist (dhad/io/dates.py)."""
+    found = find_dates(text)
+    bad = [d for d in found if not is_plausible_date(d)]
+    if not bad:
+        return None
+    return Issue(
+        code="ocr.suspect_numbers",
+        message=f"dates on this page that cannot exist: {len(bad)} of {len(found)} (such as "
+        f"{bad[0]}); the OCR engine probably misread digits, so check every number on this page",
+        severity="warning",
+        detail=(
+            ("implausible_dates", len(bad)),
+            ("dates", len(found)),
+            ("examples", "; ".join(bad[:SUSPECT_EXAMPLES])),
+        ),
+    )
 
 
 def ocr_failed(page: Page, reason: str, *, code: str = "ocr.failed") -> Page:

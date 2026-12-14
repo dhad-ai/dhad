@@ -54,6 +54,7 @@ thresholds they were compared with.
 | `page.error` | error | The reader failed on this page. |
 | `ocr.applied` | info | The text was recognized with the OCR provider named in the message. |
 | `ocr.low_confidence` | warning | The OCR engine was unsure of this page. |
+| `ocr.suspect_numbers` | warning | The OCR text has dates that cannot exist (such as month 77 or year 6771): digits were probably misread, so check every number on the page. The text is not changed ([ocr.md](ocr.md#numbers-and-dates)). |
 | `ocr.no_text` | warning | OCR found no text. |
 | `ocr.not_available` | warning | An image file was loaded without `ocr=`. |
 | `ocr.failed` | error | The OCR provider failed on this page. |

@@ -158,12 +158,46 @@ class MyOcr:
 Its text goes through the same checks. A provider that raises an exception
 gets `ocr.failed` on that page only.
 
+## Numbers and dates
+
+A misread digit looks like any other digit, so dhad cannot find most of them.
+It can find the ones that make a date impossible: an OCR'd page whose text has
+such a date gets the warning `ocr.suspect_numbers`, with how many dates were
+impossible, how many were found, and up to three of them as `examples`. The
+text is not changed: the right digits cannot be known from it. Treat every
+number on a page with this warning as unreliable, and read the page again with
+a provider that reads digits better (`dhad.ocr.nuqta()`) or check it by hand.
+
+What counts as a date: three groups of digits (ASCII, Arabic-Indic or Extended
+Arabic-Indic) separated by `/`, followed by a calendar marker `هـ`, `ه` or `م`
+written as a word of its own, not the start of a longer word (one stray digit between them is allowed, as
+Tesseract leaves it). Without the marker, case and reference numbers
+(`١٢/٧/٣٥٠`) look the same, so they are not checked.
+
+A date is possible if it can be read as day, month and year with the year first
+or last, day and month either way round, and:
+
+| Part | Allowed |
+|---|---|
+| Year | four digits from 1300 to 1500 (Hijri) or 1900 to 2100 (Gregorian), or two digits |
+| Month | 1 to 12, one or two digits |
+| Day | 1 to 30 in a Hijri year, 1 to 31 otherwise, one or two digits |
+
+Limits: a misread date that is still possible (`١٧٦` read as `111`, `٥/٩` read
+as `8/4`) is not noticed, and neither are numbers that are not dates. Dates
+before 1300 AH or 1900 CE are reported as impossible. Only OCR'd pages are
+checked: a text layer holds the characters the author typed. Dates written with
+other separators (`-`, `.`), with month names, or with the marker in a
+presentation form (`ﻫ`) are not checked. A typo in the original page gives the
+same warning as a misread.
+
 ## What OCR in dhad does not do
 
 * **Arabic-Indic digits and Latin words** are Tesseract's weak spot: most
   Arabic-Indic digits were misread even on clean pages, and Latin words can come
   out as digits. Use `dhad.ocr.nuqta()` where numbers matter, and check numbers
-  in OCR'd text before relying on them.
+  in OCR'd text before relying on them. `ocr.suspect_numbers` catches only the
+  misreads that make a date impossible (see [Numbers and dates](#numbers-and-dates)).
 * **Stamps, logos and signatures** produce noise characters.
 * No layout analysis: multi-column pages and tables are read as Tesseract
   segments them.

@@ -341,3 +341,33 @@ count per line. The span handle sharing is observed pdfium behaviour (pinned
 pypdfium2 5.x); a drop also needs the repeated text to be identical, so a wrong
 identity cannot lose text (fresh review: nested spans, tested with both
 defences removed in turn).
+
+## ADR-0036: report impossible dates on OCR'd pages (2026-12-14, Phase 6b; maintainer approved the plan)
+
+Decision: `ocr_page` adds the warning `ocr.suspect_numbers` when the OCR text
+has a date that cannot exist. A date is three `/`-separated digit groups
+followed by a calendar marker (هـ, ه or م as a word of its own); it is possible
+if some reading (year first or last, day and month either way) has a year of
+four digits in 1300-1500 (Hijri, days up to 30) or 1900-2100 (Gregorian), or of
+two digits, a month 1-12 and a day 1-31. The text is never changed. Text-layer
+pages are not checked. No `load()` parameter: like `ocr.low_confidence`, it only
+reports, and callers filter issues by code.
+
+Alternatives: correcting digits (the right digits are not in the text); a
+second Tesseract pass on digits (tried in Phase 5b, not better); checking
+every three-part number without the marker (on real legal PDFs, case numbers
+such as `40/10/413` have the date shape: 15 false alarms in one document);
+checking text-layer pages too (their dates are the author's characters);
+a `load()` switch (more API for a check that changes nothing).
+
+Reason: the Phase 6 benchmark showed numbers intact on text-layer pages, and
+lost on the scanned pages with Tesseract `ara` (Arabic-Indic digits misread, up
+to every number on a page) with nothing in the output to tell. Calibration
+(an internal observation from scratch scripts, not reproducible from this repo
+and not for citing; 2026-12-14): on the 20 benchmark pages the drafted
+truth texts give no warning (34 dates), and the 4 OCR'd pages whose dates have
+a marker after them all get it (21 of 26 dates found impossible); on the
+maintainer's private PDFs' text layers, 293 dates with a marker and no
+false alarm (without the marker rule, 15). Limits: a misread that still makes a
+possible date, and numbers that are not dates, are not noticed; dates before
+1300 AH or 1900 CE would be reported (docs/ocr.md).

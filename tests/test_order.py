@@ -328,3 +328,12 @@ def test_hard_paragraph_logical_is_left_alone() -> None:
 
 def test_hard_paragraph_visual_is_repaired() -> None:
     assert dhad.fix_order(to_visual_text(HARD_PARAGRAPH)) == HARD_PARAGRAPH
+
+
+def test_a_unit_between_two_numbers_is_ambiguous() -> None:
+    line = "الجدول PDF صفحة 20 MB 12:30 ١٢٣ 3.5 2026 حتى على Unicode"
+    broken = dhad.order.bidi.to_visual(line, "rtl")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fixed = dhad.fix_order(broken, kind="reversed_line")
+    assert fixed in (line, broken)

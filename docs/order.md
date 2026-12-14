@@ -134,7 +134,8 @@ maintainer.
   `(RAG) PDF`, `OCR +966`) can come from more than one logical order: they all
   look the same in visual order. By default such a line is **left unchanged**
   and an `OrderRepairWarning` reports how many lines were kept. Known units
-  are the exception: `20 MB`, `5 kg`, `3 GHz` are read number first. With
+  are the exception: `20 MB`, `5 kg`, `3 GHz` are read number first, unless
+  the unit has a number on each side (`20 MB 12:30`), which is ambiguous. With
   `fix_order(text, on_ambiguous="guess")` the "Latin, then number" reading is
   used instead; in the measurements above it was right on every ambiguous line
   of the clean set and on 1,892 of 2,599 of the hard set.

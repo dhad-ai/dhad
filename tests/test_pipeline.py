@@ -350,3 +350,106 @@ def test_a_mark_on_a_digit_does_not_split_the_number() -> None:
 
     digits = [Glyph(t, 0, 1, 0, 1, 0, 1) for t in ("2", ".", "5\u0650")]
     assert _in_number(digits, 0) and _in_number(digits, 1)
+
+
+# ------------------------------------------------------------ fresh review of ADR-0033
+@pytest.mark.parametrize(
+    "line",
+    ["القيم 100 200 300 في الجدول.", "الأرقام 1, 2, 3 في القائمة.", "الفترة 5 - 6 من الشهر."],
+)
+def test_spaced_numbers_keep_their_spaces(line: str) -> None:
+    assert rebuild_lines(*glyphs_for([line]))[0] == [line]
+
+
+def test_rebuild_keeps_the_layer_line_where_the_rebuilt_one_is_ambiguous() -> None:
+    lines = [*BRACKETED, "يدعم الإصدار 3 Python بالكامل."]
+    glyphs, spaces = glyphs_for(lines)
+    layer = "\n".join([*(mirrored(line) for line in BRACKETED), lines[-1]])
+    (p,) = build(page(layer, glyphs=glyphs, spaces=spaces))
+    assert p.text == "\n".join(lines)
+
+
+def test_two_columns_on_offset_baselines_keep_the_text_layer() -> None:
+    left, _ = glyphs_for(BRACKETED * 3)
+    right, _ = glyphs_for(BRACKETED * 3)
+    shifted = tuple(Glyph(g.text, g.left + 400, g.right + 400, g.ink_left + 400,
+                          g.ink_right + 400, g.baseline - 15, g.size) for g in right)  # fmt: skip
+    layer = "\n".join(mirrored(line) for line in BRACKETED * 6)
+    (p,) = build(page(layer, glyphs=left + shifted, spaces=()))
+    assert p.source == "text-layer"
+
+
+def test_a_rebuild_that_loses_words_is_not_chosen() -> None:
+    glyphs, spaces = glyphs_for(BRACKETED[:2])  # half the page's glyphs are missing
+    layer = "\n".join(mirrored(line) for line in BRACKETED)
+    (p,) = build(page(layer, glyphs=glyphs, spaces=spaces))
+    assert p.text == layer
+
+
+def test_layer_defects_counts() -> None:
+    from dhad.io.pipeline import layer_defects
+
+    assert layer_defects("\n".join(BRACKETED)) == 0
+    assert layer_defects("1) الفقرة (أ) الثانية") == 0  # list markers are not mirrored brackets
+    assert layer_defects(")المصدر(") == 1  # one damaged word counts once
+    assert layer_defects("\u064fمات") == 1  # a word that starts with a mark
+    assert layer_defects("ةنيعلا") == 1  # letters reversed
+
+
+def test_a_long_clean_page_with_a_few_false_alarms_is_not_rebuilt() -> None:
+    calls: list[int] = []
+
+    def source(number: int) -> None:
+        calls.append(number)
+
+    clean = "\n".join(BRACKETED * 40) + "\nمثلا قليلا أولا"  # 3 words that look reversed
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        build_pages([page(clean)], glyph_source=source)
+    assert calls == []
+
+
+def test_only_spaces_around_a_lone_mark_are_ignored() -> None:
+    from dhad.io.pdf import lone_mark
+
+    def at(text: str):  # type: ignore[no-untyped-def]
+        return lambda j: text[j] if 0 <= j < len(text) else ""
+
+    spaced = "تعلي \u064f مات"  # a damma alone between spaces
+    assert lone_mark(at(spaced), 5) and not lone_mark(at(spaced), 3)
+    word_start = "كلمة \u064fمات"  # mark then letter
+    assert not lone_mark(at(word_start), 5)
+
+
+def test_chrome_pdf_fixture_is_rebuilt_without_losing_or_doubling_letters() -> None:
+    import re
+    from collections import Counter
+    from pathlib import Path
+
+    import dhad
+
+    folder = Path(__file__).parent / "data" / "review"
+    truth = (folder / "regulation_16.txt").read_text(encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        (p,) = dhad.load(folder / "regulation_16.chrome.pdf").pages
+    assert p.source == "rebuilt-from-positions"
+    assert Counter(re.sub(r"\s", "", p.text)) == Counter(re.sub(r"\s", "", truth))
+    words = Counter(truth.split())
+    kept = sum(min(n, Counter(p.text.split())[w]) for w, n in words.items())
+    assert kept >= 0.6 * sum(words.values())  # regression floor; word spacing is item 2b
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("ربط الأنظمة )PORTAL) مباشرة.", "ربط الأنظمة (PORTAL) مباشرة."),
+        ("ربط الأنظمة (PORTAL( مباشرة.", "ربط الأنظمة (PORTAL) مباشرة."),
+        ("1) الأول 2) الثاني", "1) الأول 2) الثاني"),  # list markers stay
+        ("قال (نعم) ثم مضى", "قال (نعم) ثم مضى"),
+    ],
+)
+def test_unbalanced_brackets_in_rebuilt_lines_are_paired(given: str, expected: str) -> None:
+    from dhad.io.geometry import pair_brackets
+
+    assert pair_brackets(given) == expected

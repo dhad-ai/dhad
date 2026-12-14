@@ -120,9 +120,13 @@ def _repair_text(text: str, kind: str, *, guess: bool) -> tuple[str, dict[str, i
 
 
 def _check_items(items: Sequence[str]) -> list[str]:
-    if isinstance(items, str) or not all(isinstance(i, str) for i in items):
-        raise TypeError("items must be a sequence of str (one item per text element)")
-    return list(items)
+    message = "items must be a sequence of str (one item per text element)"
+    if isinstance(items, str):
+        raise TypeError(message)
+    batch = list(items)  # once: a generator can only be read one time
+    if not all(isinstance(i, str) for i in batch):
+        raise TypeError(message)
+    return batch
 
 
 def diagnose_order_many(items: Sequence[str]) -> OrderDiagnosis:
@@ -168,11 +172,13 @@ def fix_order_many(
     repaired or returned unchanged, items without Arabic letters are never
     changed, and an ``OrderRepairWarning`` counts what was left unchanged.
 
-    An item whose **own** evidence says it is already in logical order is kept
-    as it is, even when the document is reversed (a correct heading or paragraph
-    among reversed ones): its letter order leans logical (more words that look
-    logical than reversed), or, for ``"reversed_words"``, its sentence
-    punctuation does. Items with no evidence of their own follow the document.
+    An item whose **own** text does not show the reversal is kept as it is, even
+    when the document is reversed (a correct heading or paragraph among reversed
+    ones): for letter kinds, its letter order leans logical (more words that
+    look logical than reversed); for ``"reversed_words"``, whose letters are
+    correct either way, its sentence punctuation does not show reversed word
+    order (so items without punctuation are kept). This holds with a forced
+    ``kind`` too, unlike :func:`fix_order`, which repairs every line.
 
     Items must come from one document: pooling across documents is wrong.
     """
@@ -197,7 +203,7 @@ def fix_order_many(
         if not any(is_arabic_letter(c) for c in item):
             out.append(item)
             continue
-        if _own_evidence_logical(item, kind):
+        if _keep_item(item, kind):
             kept_logical += 1
             out.append(item)
             continue
@@ -207,9 +213,10 @@ def fix_order_many(
         out.append(fixed)
     if kept_logical or any(skipped.values()):
         warnings.warn(
-            f"left {kept_logical} item(s) unchanged because their own text is already in "
-            f"logical order, and {sum(skipped.values())} line(s) unchanged: "
-            f"{skipped['ambiguous']} ambiguous, {skipped['unverified']} could not be verified "
+            f"left {kept_logical} item(s) unchanged because their own text does not show "
+            f"the reversal, and {sum(skipped.values())} line(s) unchanged: "
+            f"{skipped['ambiguous']} ambiguous (for example a number followed by a Latin "
+            f"word), {skipped['unverified']} could not be verified "
             "(see docs/order.md)",
             OrderRepairWarning,
             stacklevel=2,
@@ -217,14 +224,19 @@ def fix_order_many(
     return out
 
 
-def _own_evidence_logical(item: str, kind: str) -> bool:
-    """Whether the item's own text leans to logical order (ties and no evidence: no)."""
-    if kind == "reversed_words":  # letters are correct either way: use punctuation
+def _keep_item(item: str, kind: str) -> bool:
+    """Whether the item's own text says it must not be repaired as ``kind``.
+
+    Letter kinds: its letters lean to logical order. Word order: letters are
+    correct either way, so only sentence punctuation tells, and an item whose
+    punctuation does not show reversed word order is kept (a heading has none).
+    """
+    if kind == "reversed_words":
         logical = reversed_ = 0
         for line in item.splitlines():
             yes, no = line_votes(line)
             logical, reversed_ = logical + yes, reversed_ + no
-        return logical > reversed_
+        return reversed_ <= logical
     return _letters_lean(item) > 0
 
 

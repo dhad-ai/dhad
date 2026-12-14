@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import unicodedata
+from collections.abc import Callable
 from typing import Any
 
 from dhad.errors import InputError, MissingExtraError
@@ -108,6 +109,13 @@ def _gap(a: Box, b: Box) -> float | None:
 _ATTACHED = frozenset("ـۥۦ")
 
 
+def lone_mark(char: Callable[[int], str], j: int) -> bool:
+    """Whether character ``j`` is a mark with a space on both sides (``char`` gives
+    the character at an index, ``""`` outside the text)."""
+    ch = char(j)
+    return ch != "" and _is_mark(ch) and char(j - 1).isspace() and char(j + 1).isspace()
+
+
 def _is_mark(ch: str) -> bool:
     return ch in _ATTACHED or unicodedata.category(ch).startswith("M")
 
@@ -201,6 +209,10 @@ def read_page(
     spaces: list[tuple[float, float]] = []
     map_errors = 0
     origin_x, origin_y = ctypes.c_double(), ctypes.c_double()
+
+    def char(j: int) -> str:
+        return chr(pdfium_c.FPDFText_GetUnicode(textpage, j)) if 0 <= j < count else ""
+
     for i in range(count):
         ch = chr(pdfium_c.FPDFText_GetUnicode(textpage, i))
         if pdfium_c.FPDFText_IsGenerated(textpage, i) or ch in "\r\n":
@@ -211,13 +223,11 @@ def read_page(
         size = float(pdfium_c.FPDFText_GetFontSize(textpage, i))
         if ch.isspace():
             items.append((ch, None, False))
-            # Some producers put spaces around a detached mark ("تعلي \u064f مات"): a
-            # space before a mark, or after a mark that follows a space, is no
-            # word space, and must not become a word break in a rebuilt line.
-            after = chr(pdfium_c.FPDFText_GetUnicode(textpage, i + 1)) if i + 1 < count else ""
-            around_mark = (after != "" and _is_mark(after)) or (
-                len(items) >= 3 and _is_mark(items[-2][0]) and items[-3][0].isspace()
-            )
+            # Some producers put spaces around a detached mark ("تعلي \u064f مات"): the
+            # two spaces around a mark that stands alone between them are no word
+            # spaces, and must not become word breaks in a rebuilt line. A space
+            # before a mark that is followed by a letter may be a real one: kept.
+            around_mark = lone_mark(char, i + 1) or lone_mark(char, i - 1)
             if not around_mark:
                 spaces.append((origin_x.value, origin_y.value))
             continue

@@ -102,8 +102,10 @@ So for each page dhad:
 Rebuilding from positions groups glyphs into lines by baseline, puts them in
 display order, chooses word boundaries from the largest gaps between glyphs
 (as many as there are space characters inside the line, fewer where the gaps
-drop sharply in width, and never inside a number such as `4.2.2` or
-`1446/01/05`), then converts each line to logical order. On real pages the result is readable but **not exact**: word
+drop sharply in width; inside a number such as `4.2.2` or `1446/01/05` only
+where the digits' boxes are as far apart as words, as in `100 200`), then
+converts each line to logical order. Two brackets of the same direction around
+one stretch (`)PORTAL)`, seen in Chrome output) are made a pair. On real pages the result is readable but **not exact**: word
 spacing can be wrong (a space too many or too few), and brackets, diacritics
 and dates can be misplaced. Treat such pages with care; the warning issue
 marks them. Multi-column and rotated pages are not supported by this step:
@@ -117,14 +119,23 @@ letters reversed (`ةنيعلا` for `العينة`), brackets as their mirrored
 (`)المصدر(`), marks detached from their letters (`ُم ّ فصلة`), and lam-alef
 inside a word alef-first (`خالل` for `خلال`). dhad counts the first three in
 the text layer (reversed-looking words, words that start with a closing or end
-with an opening bracket, words that start with a mark). If there are at least
-3, it rebuilds the page from glyph positions and uses the rebuilt text when it
-has less than half as many; the issue `order.rebuilt_from_positions` gives both
-counts (`layer_defects`, `rebuilt_defects`). Pages set in columns (most long
-lines have a gutter wider than 3 glyphs) keep their text layer, because
-rebuilding would join the columns. `repair_order=False` turns this off with the
-rest of the order repair. Measured on the benchmark's pages (bench/, provisional
-ground truth), see docs/BENCHMARK.md when it is published.
+with an opening bracket, words that start with a mark; a word counts once). If
+there are at least 3, and at least 0.5% of the page's Arabic words (a long clean
+page has a few false alarms: `مثلا` looks reversed), it rebuilds the page from
+glyph positions and uses the rebuilt text when:
+
+* it has the same Arabic letters (within 2%) and about as many words (within
+  10%): nothing was lost, joined or doubled;
+* it has less than half as many damaged words. A rebuilt line with a Latin word
+  next to a number has more than one reading; the text layer's own line is used
+  when it has the same characters, and otherwise the line counts as damaged.
+
+Pages set in columns keep their text layer, because rebuilding would join or
+interleave the columns: most long lines have a gutter wider than 3 glyphs, or
+an x-range that wide is empty on the whole page with text on both sides. The
+issue `order.rebuilt_from_positions` gives both counts (`layer_defects`,
+`rebuilt_defects`). `repair_order=False` turns this off with the rest of the
+order repair.
 
 ### Lost word spaces
 
@@ -207,6 +218,7 @@ the reader process has the same permissions as your program.
   not.
 * Pages rebuilt from glyph positions (macOS and Chrome output, and text
   layers damaged word by word) are **experimental** and not exact: marks can
-  land on the wrong letter and a word space can be lost next to a mark.
+  land on the wrong letter, a word space can be lost or added (Chrome output
+  in particular), and lists of numbers or table rows can be spaced wrongly.
 * Lam-meem ligatures stored meem-first by Word are not repaired (see
   DECISIONS.md, ADR-0024).

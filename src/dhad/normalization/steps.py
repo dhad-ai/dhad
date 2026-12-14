@@ -286,7 +286,7 @@ def digits_to_ascii(text: str) -> str:
 
 
 # separators_to_ascii: the Arabic number separators and percent sign, so that
-# "15.5%" and "2,000" in a query match "٪١٥٫٥" and "٢٬٠٠٠" in a document.
+# "15.5%" and "2,000" in a query match "١٥٫٥٪" and "٢٬٠٠٠" in a document.
 _ARABIC_SEPARATORS: dict[int, str | None] = {0x066B: ".", 0x066C: ",", 0x066A: "%"}
 
 

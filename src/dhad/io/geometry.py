@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from dhad.order.detect import is_arabic_letter
 from dhad.order.repair import repair_visual_line
 
-__all__ = ["Glyph", "has_columns", "rebuild_lines"]
+__all__ = ["Glyph", "has_columns", "pair_brackets", "rebuild_lines", "rebuild_lines_detail"]
 
 LINE_GAP = 0.6  # times the font size; larger vertical gaps start a new line
 _NUMBER_SEPARATORS = frozenset(".,/:-٫٬")  # Arabic decimal and thousands separators
@@ -82,9 +82,13 @@ COLUMN_GAP = 3.0  # times the median glyph advance: a wider gap inside a line is
 
 
 def has_columns(glyphs: tuple[Glyph, ...]) -> bool:
-    """Whether most long lines have a gutter: side-by-side columns (or a wide table).
+    """Whether the page looks set in columns (or as a wide table).
 
-    Rebuilding such a page by baseline would join the columns line by line.
+    Rebuilding such a page by baseline would join or interleave the columns. Two
+    signs, either is enough: most long lines have a gutter (a gap wider than
+    ``COLUMN_GAP`` glyph advances), or an x-range that wide is empty on the whole
+    page with at least a tenth of the glyphs on each side (columns whose
+    baselines do not line up).
     """
     if not glyphs:
         return False
@@ -97,7 +101,15 @@ def has_columns(glyphs: tuple[Glyph, ...]) -> bool:
         long_lines += 1
         items = sorted(line, key=lambda g: (g.left + g.right) / 2)
         gutters += any(b.ink_left - a.ink_right > gutter for a, b in itertools.pairwise(items))
-    return long_lines > 0 and gutters * 2 > long_lines
+    if long_lines > 0 and gutters * 2 > long_lines:
+        return True
+    spans = sorted((g.ink_left, g.ink_right) for g in glyphs)
+    reach, seen = spans[0][1], 0
+    for left, right in spans:
+        if left - reach > gutter and min(seen, len(spans) - seen) * 10 >= len(spans):
+            return True
+        reach, seen = max(reach, right), seen + 1
+    return False
 
 
 GAP_DROP = 2.0  # a gap this many times smaller than the one before it is inside a word
@@ -120,6 +132,55 @@ def _word_gaps(widest: list[tuple[float, int]]) -> list[tuple[float, int]]:
     return widest[:cut]
 
 
+_PAIRS = (("(", ")"), ("[", "]"), ("{", "}"))
+
+
+def pair_brackets(line: str) -> str:
+    """Pair two brackets of the same direction around one stretch of text.
+
+    Some producers (seen in Chrome output) map the two bracket glyphs around a
+    left-to-right run inconsistently, so a rebuilt line reads ``)PORTAL)``. When
+    a line has exactly two brackets of a kind, both the same, the first followed
+    by text and the second preceded by text, they are made a pair. List
+    markers (``1)``, a bracket followed by a space) are left alone.
+    """
+    for opener, closer in _PAIRS:
+        positions = [i for i, c in enumerate(line) if c in (opener, closer)]
+        if len(positions) != 2 or line[positions[0]] != line[positions[1]]:
+            continue
+        first, second = positions
+        starts_word = not line[first + 1 : first + 2].isspace()
+        ends_word = not line[second - 1].isspace()
+        if starts_word and ends_word and second - first > 1:
+            line = line[:first] + opener + line[first + 1 : second] + closer + line[second + 1 :]
+    return line
+
+
+NUMBER_GAP = 0.75  # a gap inside a number is a break only if this wide, x the line's word gaps
+
+
+def _breaks(items: list[Glyph], n_spaces: int) -> set[int]:
+    """Indexes ``k`` of the gaps after ``items[k]`` that are word breaks."""
+    gaps = [(items[k + 1].ink_left - items[k].ink_right, k) for k in range(len(items) - 1)]
+    words = sorted((g for g in gaps if not _in_number(items, g[1])), reverse=True)
+    chosen = _word_gaps(words[:n_spaces])
+    if chosen:
+        # Numbers separated by real spaces ("100 200", "1, 2", "5 - 6"): a gap inside
+        # a number as wide as the line's word gaps is a word gap too.
+        typical = chosen[len(chosen) // 2][0]
+        # Measured between advance boxes: a digit's ink ("1") is narrower than its
+        # box, so ink gaps inside a number look wide; digits' boxes touch.
+        numbers = [
+            g
+            for g in gaps
+            if _in_number(items, g[1])
+            and items[g[1] + 1].left - items[g[1]].right >= NUMBER_GAP * typical
+        ]
+        if numbers:
+            chosen = _word_gaps(sorted(words + numbers, reverse=True)[:n_spaces])
+    return {k for _, k in chosen}
+
+
 def rebuild_lines(
     glyphs: tuple[Glyph, ...], spaces: tuple[tuple[float, float], ...]
 ) -> tuple[list[str], int]:
@@ -127,9 +188,21 @@ def rebuild_lines(
 
     ``spaces`` are the ``(x, baseline)`` origins of the text layer's spaces.
     """
+    lines, ambiguous = rebuild_lines_detail(glyphs, spaces)
+    return lines, len(ambiguous)
+
+
+def rebuild_lines_detail(
+    glyphs: tuple[Glyph, ...], spaces: tuple[tuple[float, float], ...]
+) -> tuple[list[str], list[int]]:
+    """Like :func:`rebuild_lines`, with the indexes of the ambiguous lines.
+
+    An ambiguous line (a Latin word next to a number) has more than one logical
+    reading; it gets the "Latin, then number" one.
+    """
     lines = _lines(glyphs)
     if not lines:
-        return [], 0
+        return [], []
     means = [sum(g.baseline for g in line) / len(line) for line in lines]
     # Lines run top to bottom, so their mean baselines decrease: search the negated
     # list (increasing) for the nearest line of each space (n log n, not n x m).
@@ -142,18 +215,10 @@ def rebuild_lines(
         left, right = extents[nearest]
         space_counts[nearest] += left < x < right
     out: list[str] = []
-    ambiguous = 0
-    for line, n_spaces in zip(lines, space_counts, strict=True):
+    ambiguous: list[int] = []
+    for number, (line, n_spaces) in enumerate(zip(lines, space_counts, strict=True)):
         items = sorted(line, key=lambda g: (g.left + g.right) / 2)
-        gaps = sorted(
-            (
-                (items[k + 1].ink_left - items[k].ink_right, k)
-                for k in range(len(items) - 1)
-                if not _in_number(items, k)
-            ),
-            reverse=True,
-        )
-        breaks = {k for _, k in _word_gaps(gaps[:n_spaces])}
+        breaks = _breaks(items, n_spaces)
         visual: list[str] = []
         for k, g in enumerate(items):
             rtl = any(is_arabic_letter(c) for c in g.text)
@@ -161,7 +226,7 @@ def rebuild_lines(
             if k in breaks:
                 visual.append(" ")
         result = repair_visual_line("".join(visual), guess=True)
-        safe = repair_visual_line("".join(visual))
-        ambiguous += safe.outcome == "ambiguous"
-        out.append(result.text)
+        if repair_visual_line("".join(visual)).outcome == "ambiguous":
+            ambiguous.append(number)
+        out.append(pair_brackets(result.text))
     return out, ambiguous

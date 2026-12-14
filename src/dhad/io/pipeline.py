@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import unicodedata
 import warnings
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from dhad.errors import OrderRepairError, OrderRepairWarning
-from dhad.io.geometry import Glyph, has_columns, rebuild_lines
+from dhad.io.geometry import Glyph, has_columns, rebuild_lines, rebuild_lines_detail
 from dhad.io.verdict import judge
 from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
 from dhad.order.detect import OrderDiagnosis, diagnose, is_arabic_letter, letter_vote
@@ -97,29 +98,56 @@ def _spaces_issue(raw: RawPage) -> Issue:
 # A text layer in logical order overall can still be damaged word by word (seen in
 # Word and other producers' PDFs): some words stored with their letters reversed,
 # brackets stored as their mirrored glyphs, marks detached from their letters.
-# Such a page is rebuilt from glyph positions when the rebuilt text has less than
-# half the defects, and the page is not set in columns (ADR-0033).
+# Such a page is rebuilt from glyph positions (ADR-0033) when:
+# - the layer has at least MIN_LAYER_DEFECTS damaged words and MIN_DEFECT_SHARE of
+#   its Arabic words (a long clean page has a few false alarms: مثلا looks reversed);
+# - the page is not set in columns;
+# - the rebuilt text has the same Arabic letters (within LETTER_TOLERANCE) and about
+#   the same number of words (WORD_TOLERANCE): nothing lost, joined or duplicated;
+# - the rebuilt text has less than half the damaged words, counting each ambiguous
+#   rebuilt line (a Latin word next to a number) that the layer cannot settle.
 MIN_LAYER_DEFECTS = 3
+MIN_DEFECT_SHARE = 0.005
+LETTER_TOLERANCE = 0.02
+WORD_TOLERANCE = 0.1
 _OPENERS, _CLOSERS = "([{", ")]}"
 
 
 def layer_defects(text: str) -> int:
-    """Signs of a text layer damaged word by word; 0 for clean logical text.
+    """Damaged-looking Arabic words in a text layer; 0 for clean logical text.
 
-    Counts Arabic words whose letter order looks reversed, words that start with a
-    closing bracket or end with an opening one (mirrored: ``)المصدر(``), and
-    words that start with a combining mark (a mark needs a letter before it).
+    A word counts once if its letter order looks reversed, it starts with a
+    closing bracket or ends with an opening one (mirrored: ``)المصدر(``), or it
+    starts with a combining mark (a mark needs a letter before it).
     """
-    count = 0
-    for word in text.split():
-        letters = [i for i, c in enumerate(word) if is_arabic_letter(c)]
-        if not letters:
-            continue
-        count += letter_vote(word) < 0
-        count += word[0] in _CLOSERS and letters[0] == 1
-        count += word[-1] in _OPENERS and letters[-1] == len(word) - 2
-        count += unicodedata.category(word[0]) == "Mn"
-    return count
+    return sum(_damaged(word) for word in text.split())
+
+
+def _damaged(word: str) -> bool:
+    letters = [i for i, c in enumerate(word) if is_arabic_letter(c)]
+    if not letters:
+        return False
+    return (
+        letter_vote(word) < 0
+        or (word[0] in _CLOSERS and letters[0] == 1)
+        or (word[-1] in _OPENERS and letters[-1] == len(word) - 2)
+        or unicodedata.category(word[0]) == "Mn"
+    )
+
+
+def _arabic_words(text: str) -> int:
+    return sum(any(is_arabic_letter(c) for c in word) for word in text.split())
+
+
+def _same_content(layer: str, rebuilt: str) -> bool:
+    """Same Arabic letters and about as many words: the rebuild lost nothing."""
+    a = Counter(c for c in layer if is_arabic_letter(c))
+    b = Counter(c for c in rebuilt if is_arabic_letter(c))
+    total = max(sum(a.values()), 1)
+    if sum(((a - b) + (b - a)).values()) > LETTER_TOLERANCE * total:
+        return False
+    words_a, words_b = len(layer.split()), len(rebuilt.split())
+    return abs(words_a - words_b) <= WORD_TOLERANCE * max(words_a, 1)
 
 
 def _positions(
@@ -135,14 +163,26 @@ def _rebuilt_if_better(
     raw: RawPage, text: str, glyph_source: GlyphSource | None
 ) -> tuple[str, PageSource, list[Issue]] | None:
     before = layer_defects(text)
-    if before < MIN_LAYER_DEFECTS:
+    if before < max(MIN_LAYER_DEFECTS, MIN_DEFECT_SHARE * _arabic_words(text)):
         return None
     positions = _positions(raw, glyph_source)
     if positions is None or has_columns(positions[0]):
         return None
-    lines, ambiguous = rebuild_lines(*positions)
+    lines, ambiguous = rebuild_lines_detail(*positions)
+    # An ambiguous rebuilt line got a guessed reading. If the layer has a line with
+    # the same characters, it is the producer's own (logical) reading: use it.
+    layer_lines = {_key(line): line for line in text.splitlines()}
+    unsettled = 0
+    for number in ambiguous:
+        match = layer_lines.get(_key(lines[number]))
+        if match is None:
+            unsettled += 1
+        else:
+            lines[number] = match
     rebuilt = "\n".join(lines)
-    after = layer_defects(rebuilt)
+    if not _same_content(text, rebuilt):
+        return None
+    after = layer_defects(rebuilt) + unsettled
     if after * 2 >= before:
         return None
     issue = Issue(
@@ -153,10 +193,14 @@ def _rebuilt_if_better(
         detail=(
             ("layer_defects", before),
             ("rebuilt_defects", after),
-            ("ambiguous_lines", ambiguous),
+            ("ambiguous_lines", len(ambiguous)),
         ),
     )
     return rebuilt, "rebuilt-from-positions", [issue]
+
+
+def _key(line: str) -> str:
+    return "".join(sorted(line.replace(" ", "")))
 
 
 def _order_page(

@@ -133,3 +133,15 @@ def test_logical_items_never_change(seed: int) -> None:
         votes = [letter_vote(w) for w in line.split()]
         if sum(v > 0 for v in votes) > sum(v < 0 for v in votes):
             assert out == line
+
+
+def test_a_generator_of_items_is_read_once() -> None:
+    assert quiet(v for v in VISUAL) == LINES  # type: ignore[arg-type]
+
+
+def test_a_heading_without_punctuation_survives_a_word_order_document() -> None:
+    lines = logical_text(7, lines=30).split("\n")
+    heading = "التقرير السنوي للهيئة العامة"
+    items = [heading, *(reverse_words_text(line) for line in lines)]
+    assert dhad.diagnose_order_many(items).kind == "reversed_words"
+    assert quiet(items)[0] == heading

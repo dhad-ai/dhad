@@ -55,7 +55,7 @@ same result.
 | `teh_marbuta_to_heh` | **yes** | `ة` → `ه`. Off in every profile. |
 | `alef_maqsura_to_yeh` | **yes** | `ى` → `ي`. Off in every profile. |
 | `digits_to_ascii` | no* | Arabic-Indic digits U+0660–0669 and Persian/Urdu digits U+06F0–06F9 → `0`–`9`: `١٤٤٦` → `1446`. Separators are a separate step, `separators_to_ascii`. |
-| `separators_to_ascii` | no* | The Arabic decimal separator `٫` U+066B → `.`, thousands separator `٬` U+066C → `,`, percent sign `٪` U+066A → `%`: `٪١٥٫٥` → `%15.5` with `digits_to_ascii`, so a query `15.5%` or `2,000` matches. The Arabic comma `،`, semicolon `؛` and question mark `؟` are not changed. Added to `search` after 0.1.0a1: an index built with 0.1.0a1 should be rebuilt (a saved `Manifest` reports the difference). |
+| `separators_to_ascii` | no* | The Arabic decimal separator `٫` U+066B → `.`, thousands separator `٬` U+066C → `,`, percent sign `٪` U+066A → `%`: `١٥٫٥٪` → `15.5%` and `٢٬٠٠٠` → `2,000` with `digits_to_ascii`, so ASCII queries match. The Arabic comma `،`, semicolon `؛` and question mark `؟` are not changed. Added to `search` after 0.1.0a1: an index built with 0.1.0a1 should be rebuilt (a saved `Manifest` reports the difference). |
 
 \* Not lossy for meaning, but the original code points cannot be recovered.
 

@@ -147,6 +147,10 @@ def _has_ambiguous_neighbours(line: str) -> Literal["", "units", "other"]:
     found: Literal["", "units", "other"] = ""
     for start, end in _segments(line):
         tokens = line[start:end].split()
+        # A unit with a number on each side ("20 MB 12:30") could belong to either.
+        for before, unit, after in zip(tokens, tokens[1:], tokens[2:], strict=False):
+            if unit in UNITS and _NUMBER.fullmatch(before) and _NUMBER.fullmatch(after):
+                return "other"
         for a, b in itertools.pairwise(tokens):
             if not (_is_ltr(a) and _is_ltr(b)):
                 continue

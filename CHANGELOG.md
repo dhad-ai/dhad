@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `fix_order`: a known unit with a number on each side (`20 MB 12:30`) is now
+  ambiguous; it was attached to the wrong number.
+- `load()`, lines rebuilt from glyph positions: numbers separated by real spaces
+  (`100 200`, `1, 2, 3`) keep their spaces; bracket pairs that Chrome maps
+  inconsistently (`)PORTAL)`) are paired.
 - `load()`: lines rebuilt from glyph positions no longer get word breaks inside
   numbers (`4.2.2`, dates) or inside words: spaces outside the line, and spaces
   around detached marks, no longer count as word breaks.

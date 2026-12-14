@@ -281,11 +281,18 @@ benchmark pages, but joins columns); repair each defect by rule in the text
 `سالمة` and `سلامة` are both words, while the glyph positions keep the
 ligature in the right place); leave the text layer (the old behaviour).
 
-Reason: the benchmark (provisional truth, 2026-12-14) showed these defects are
-the largest source of error on born-digital pages. On the 11 pages, CER fell
-from 0.35 to 0.02 (gsbpm p25), 0.58 to 0.05 (food p14), 0.16 to 0.03
-(portfolio p6); pages without defects keep their text layer. Counting defects
-in both candidates makes the choice explainable and testable.
+Reason: the benchmark showed these defects are the largest source of error on
+born-digital pages (bench/run.py and per-page scoring with bench/metrics.py,
+bench/dataset.json, provisional truth in bench/truth, dhad 0.1.0a1 + this
+change, pypdfium2 5.15.2, 2026-12-14; output in bench/out, not committed; not
+citable until the truth is verified). Counting defects in both candidates makes
+the choice explainable and testable.
+
+Amended after a fresh review (2026-12-14): the defect threshold is also relative
+(0.5% of Arabic words); the rebuild must keep the same letters and about the
+same word count; ambiguous rebuilt lines take the text layer's line or count as
+damaged; columns are also detected by an empty x-range across the page; number
+gaps as wide as word gaps are breaks (`100 200`).
 
 ## ADR-0034: Arabic number separators in the search profile (2026-12-14, maintainer approved after the 0.1.0a1 review)
 

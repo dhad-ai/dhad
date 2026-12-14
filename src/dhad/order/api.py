@@ -3,13 +3,27 @@
 from __future__ import annotations
 
 import warnings
+from collections.abc import Sequence
 from typing import Literal, get_args
 
 from dhad.errors import OrderRepairWarning
-from dhad.order.detect import Kind, OrderDiagnosis, diagnose
+from dhad.order.detect import (
+    Kind,
+    OrderDiagnosis,
+    diagnose,
+    is_arabic_letter,
+    letter_vote,
+    line_votes,
+)
 from dhad.order.repair import repair_visual_line, reverse_letters_line, reverse_words_line
 
-__all__ = ["DEFAULT_MIN_CONFIDENCE", "diagnose_order", "fix_order"]
+__all__ = [
+    "DEFAULT_MIN_CONFIDENCE",
+    "diagnose_order",
+    "diagnose_order_many",
+    "fix_order",
+    "fix_order_many",
+]
 
 DEFAULT_MIN_CONFIDENCE = 0.8
 _REPAIRABLE = ("reversed_line", "reversed_words", "reversed_letters")
@@ -73,21 +87,7 @@ def fix_order(
         kind = diagnosis.kind
     if kind not in _REPAIRABLE:
         return text
-    out: list[str] = []
-    skipped = {"unverified": 0, "ambiguous": 0}
-    for piece in text.splitlines(keepends=True):
-        body = piece.rstrip(_LINE_BREAKS)
-        ending = piece[len(body) :]  # kept exactly as it was: LF, CRLF, form feed, ...
-        if kind == "reversed_line":
-            result = repair_visual_line(body, guess=on_ambiguous == "guess")
-            body = result.text
-            if result.outcome != "repaired":
-                skipped[result.outcome] += 1
-        elif kind == "reversed_words":
-            body = reverse_words_line(body)
-        else:
-            body = reverse_letters_line(body)
-        out.append(body + ending)
+    fixed, skipped = _repair_text(text, kind, guess=on_ambiguous == "guess")
     if any(skipped.values()):
         warnings.warn(
             f"left {sum(skipped.values())} line(s) unchanged: {skipped['ambiguous']} ambiguous "
@@ -96,4 +96,139 @@ def fix_order(
             OrderRepairWarning,
             stacklevel=2,
         )
-    return "".join(out)
+    return fixed
+
+
+def _repair_text(text: str, kind: str, *, guess: bool) -> tuple[str, dict[str, int]]:
+    """Repair every line as ``kind``; also count the lines left unchanged and why."""
+    out: list[str] = []
+    skipped = {"unverified": 0, "ambiguous": 0}
+    for piece in text.splitlines(keepends=True):
+        body = piece.rstrip(_LINE_BREAKS)
+        ending = piece[len(body) :]  # kept exactly as it was: LF, CRLF, form feed, ...
+        if kind == "reversed_line":
+            result = repair_visual_line(body, guess=guess)
+            body = result.text
+            if result.outcome != "repaired":
+                skipped[result.outcome] += 1
+        elif kind == "reversed_words":
+            body = reverse_words_line(body)
+        else:
+            body = reverse_letters_line(body)
+        out.append(body + ending)
+    return "".join(out), skipped
+
+
+def _check_items(items: Sequence[str]) -> list[str]:
+    if isinstance(items, str) or not all(isinstance(i, str) for i in items):
+        raise TypeError("items must be a sequence of str (one item per text element)")
+    return list(items)
+
+
+def diagnose_order_many(items: Sequence[str]) -> OrderDiagnosis:
+    """:func:`diagnose_order` over many items of **one** document, pooled.
+
+    Text pipelines often hold a document as many short items (paragraphs,
+    elements, chunks); each alone has too little evidence. The items are read
+    together as one text. If a minority of the items lean to logical order on
+    their own (correct headings in a reversed document), they are left out of
+    the pooled reading, and ``reasons`` says how many. Pooling items from
+    different documents is wrong: their order problems need not be the same.
+    """
+    return _pooled(_check_items(items))
+
+
+def _pooled(batch: list[str]) -> OrderDiagnosis:
+    whole = diagnose("\n".join(batch))
+    with_letters = [i for i in batch if any(is_arabic_letter(c) for c in i)]
+    leaning = {n for n, i in enumerate(batch) if _letters_lean(i) > 0}
+    if not leaning or 2 * len(leaning) >= len(with_letters):
+        return whole
+    rest = diagnose("\n".join(i for n, i in enumerate(batch) if n not in leaning))
+    if rest.kind == "logical" or rest.confidence <= whole.confidence:
+        return whole
+    note = (
+        f"{len(leaning)} of {len(with_letters)} items lean to logical order on their own: left out"
+    )
+    return OrderDiagnosis(rest.kind, rest.confidence, (*rest.reasons, note))
+
+
+def fix_order_many(
+    items: Sequence[str],
+    *,
+    min_confidence: float = DEFAULT_MIN_CONFIDENCE,
+    kind: Kind | None = None,
+    on_ambiguous: Literal["keep", "guess"] = "keep",
+) -> list[str]:
+    """:func:`fix_order` for many items of **one** document, with pooled evidence.
+
+    The kind of reversal is detected once over all items
+    (:func:`diagnose_order_many`), unless ``kind`` is given, and each item is
+    repaired with it. Same contract as :func:`fix_order`: each item is either
+    repaired or returned unchanged, items without Arabic letters are never
+    changed, and an ``OrderRepairWarning`` counts what was left unchanged.
+
+    An item whose **own** evidence says it is already in logical order is kept
+    as it is, even when the document is reversed (a correct heading or paragraph
+    among reversed ones): its letter order leans logical (more words that look
+    logical than reversed), or, for ``"reversed_words"``, its sentence
+    punctuation does. Items with no evidence of their own follow the document.
+
+    Items must come from one document: pooling across documents is wrong.
+    """
+    batch = _check_items(items)
+    if not 0.0 <= min_confidence <= 1.0:
+        raise ValueError(f"min_confidence must be between 0 and 1, not {min_confidence!r}")
+    if on_ambiguous not in ("keep", "guess"):
+        raise ValueError(f"on_ambiguous must be 'keep' or 'guess', not {on_ambiguous!r}")
+    if kind is not None and kind not in get_args(Kind):
+        raise ValueError(f"kind must be one of {get_args(Kind)}, not {kind!r}")
+    if kind is None:
+        diagnosis = _pooled(batch)
+        if diagnosis.confidence < min_confidence:
+            return batch
+        kind = diagnosis.kind
+    if kind not in _REPAIRABLE:
+        return batch
+    out: list[str] = []
+    kept_logical = 0
+    skipped = {"unverified": 0, "ambiguous": 0}
+    for item in batch:
+        if not any(is_arabic_letter(c) for c in item):
+            out.append(item)
+            continue
+        if _own_evidence_logical(item, kind):
+            kept_logical += 1
+            out.append(item)
+            continue
+        fixed, item_skipped = _repair_text(item, kind, guess=on_ambiguous == "guess")
+        for reason, n in item_skipped.items():
+            skipped[reason] += n
+        out.append(fixed)
+    if kept_logical or any(skipped.values()):
+        warnings.warn(
+            f"left {kept_logical} item(s) unchanged because their own text is already in "
+            f"logical order, and {sum(skipped.values())} line(s) unchanged: "
+            f"{skipped['ambiguous']} ambiguous, {skipped['unverified']} could not be verified "
+            "(see docs/order.md)",
+            OrderRepairWarning,
+            stacklevel=2,
+        )
+    return out
+
+
+def _own_evidence_logical(item: str, kind: str) -> bool:
+    """Whether the item's own text leans to logical order (ties and no evidence: no)."""
+    if kind == "reversed_words":  # letters are correct either way: use punctuation
+        logical = reversed_ = 0
+        for line in item.splitlines():
+            yes, no = line_votes(line)
+            logical, reversed_ = logical + yes, reversed_ + no
+        return logical > reversed_
+    return _letters_lean(item) > 0
+
+
+def _letters_lean(item: str) -> int:
+    """Words that look logical minus words that look reversed."""
+    votes = [letter_vote(word) for word in item.split()]
+    return sum(v > 0 for v in votes) - sum(v < 0 for v in votes)

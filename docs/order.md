@@ -24,6 +24,30 @@ returns the text unchanged. Each line is either repaired or left exactly as it
 was; an `OrderRepairWarning` reports lines left unchanged because their order
 is ambiguous or could not be verified. Lines without Arabic letters are never changed.
 
+## Many items of one document
+
+Pipelines often hold a document as many short items (paragraphs from Docling,
+elements from Unstructured, LangChain documents). One item alone rarely has
+enough evidence, so `fix_order` leaves it unchanged. Pool the items instead:
+
+```python
+d = dhad.diagnose_order_many(items)      # one reading for the whole document
+fixed = dhad.fix_order_many(items)       # list[str], same length and order
+```
+
+The contract is the same as `fix_order`: each item is either repaired or
+returned unchanged, items without Arabic letters are never changed, and an
+`OrderRepairWarning` counts what was left unchanged. An item whose **own** text
+leans to logical order (more words that look logical than reversed; for word
+order, its sentence punctuation) is kept, even if the document is reversed: a
+correct heading among reversed paragraphs stays correct. If such items are a
+minority, they are also left out of the pooled reading (`reasons` says how
+many), so they do not weaken it. Items with no evidence of their own follow
+the document.
+
+**The items must come from one document.** Pooling items from different
+documents is wrong: one may be reversed and another not.
+
 ## The three kinds of reversal
 
 | Kind | What the tool did | Example (logical: `قرأ الطالب 3 كتب.`) |

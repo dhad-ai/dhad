@@ -26,7 +26,15 @@ from typing import Literal
 
 from dhad._unicode.tables import PRESENTATION_FORM_POSITION, PRESENTATION_FORMS
 
-__all__ = ["Kind", "OrderDiagnosis", "diagnose", "is_arabic_letter", "wilson_lower_bound"]
+__all__ = [
+    "Kind",
+    "OrderDiagnosis",
+    "diagnose",
+    "is_arabic_letter",
+    "letter_vote",
+    "line_votes",
+    "wilson_lower_bound",
+]
 
 Kind = Literal["logical", "reversed_line", "reversed_words", "reversed_letters", "unknown"]
 
@@ -139,7 +147,7 @@ def _punct_votes(line: str) -> tuple[int, int]:
     return after, before
 
 
-def _line_votes(line: str) -> tuple[int, int]:
+def line_votes(line: str) -> tuple[int, int]:
     """(logical, reversed) word-order votes from where sentence punctuation sits."""
     tokens = _tokens(line)
     if len(tokens) < 2 or not any(c in _LETTERS for c in line):
@@ -184,7 +192,7 @@ def diagnose(text: str) -> OrderDiagnosis:
     for line in lines:
         a, b = _punct_votes(line)
         after, before = after + a, before + b
-        ok, rev = _line_votes(line)
+        ok, rev = line_votes(line)
         line_ok, line_rev = line_ok + ok, line_rev + rev
     reasons.append(
         f"punctuation: {after} after words, {before} before words; "

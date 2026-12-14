@@ -30,7 +30,7 @@ from dhad.io.limits import Limits
 from dhad.manifest import Manifest, Mismatch
 from dhad.normalization.api import Change, StepChange, explain, normalize
 from dhad.normalization.profiles import StepInfo, profiles, steps
-from dhad.order.api import diagnose_order, fix_order
+from dhad.order.api import diagnose_order, diagnose_order_many, fix_order, fix_order_many
 from dhad.order.detect import OrderDiagnosis
 from dhad.tokens import TokenCounter
 from dhad.types import Chunk, Document, Issue, Page
@@ -65,8 +65,10 @@ __all__ = [
     "__version__",
     "chunk",
     "diagnose_order",
+    "diagnose_order_many",
     "explain",
     "fix_order",
+    "fix_order_many",
     "load",
     "normalize",
     "ocr",

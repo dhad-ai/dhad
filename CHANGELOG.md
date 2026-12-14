@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `fix_order_many(items)` and `diagnose_order_many(items)`: order repair for a
+  document held as many items, with evidence pooled across them; items whose
+  own text is logical are kept (docs/order.md).
+
 ### Changed
 
 - `load()`: a PDF text layer in logical order but damaged word by word (words

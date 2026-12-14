@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `load()`: a PDF text layer in logical order but damaged word by word (words
+  with reversed letters, mirrored brackets, detached marks) is rebuilt from
+  glyph positions when that has less than half the damage; pages in columns
+  keep their text layer (ADR-0033).
+
+### Fixed
+
+- `load()`: lines rebuilt from glyph positions no longer get word breaks inside
+  numbers (`4.2.2`, dates) or inside words: spaces outside the line, and spaces
+  around detached marks, no longer count as word breaks.
+
 ## [0.1.0a1] - 2026-12-10
 
 Second alpha: loading files, order repair, OCR, token counting and chunking.

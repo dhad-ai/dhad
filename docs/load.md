@@ -90,8 +90,9 @@ So for each page dhad:
 1. takes the text layer as extracted (pypdfium2);
 2. runs `diagnose_order` on it, and if the page alone has too little evidence,
    on the whole document;
-3. keeps it if it is logical (restoring lost word spaces, see below), or
-   repairs it with `fix_order` if it is reversed
+3. keeps it if it is logical (restoring lost word spaces, see below), unless
+   it is damaged word by word (next section), or repairs it with `fix_order`
+   if it is reversed
    with enough confidence (lines that cannot be repaired with certainty are kept
    as extracted, issue `order.lines_kept`);
 4. only if neither is confident, rebuilds the lines from the positions of the
@@ -100,12 +101,30 @@ So for each page dhad:
 
 Rebuilding from positions groups glyphs into lines by baseline, puts them in
 display order, chooses word boundaries from the largest gaps between glyphs
-(as many as there are space characters on the line), then converts each line to
-logical order. On real pages the result is readable but **not exact**: word
+(as many as there are space characters inside the line, fewer where the gaps
+drop sharply in width, and never inside a number such as `4.2.2` or
+`1446/01/05`), then converts each line to logical order. On real pages the result is readable but **not exact**: word
 spacing can be wrong (a space too many or too few), and brackets, diacritics
 and dates can be misplaced. Treat such pages with care; the warning issue
 marks them. Multi-column and rotated pages are not supported by this step:
 their lines get mixed up.
+
+### Text layers damaged word by word
+
+Some text layers are in logical order overall but damaged word by word (seen
+in PDFs from Word and other producers): some words are stored with their
+letters reversed (`ةنيعلا` for `العينة`), brackets as their mirrored glyphs
+(`)المصدر(`), marks detached from their letters (`ُم ّ فصلة`), and lam-alef
+inside a word alef-first (`خالل` for `خلال`). dhad counts the first three in
+the text layer (reversed-looking words, words that start with a closing or end
+with an opening bracket, words that start with a mark). If there are at least
+3, it rebuilds the page from glyph positions and uses the rebuilt text when it
+has less than half as many; the issue `order.rebuilt_from_positions` gives both
+counts (`layer_defects`, `rebuilt_defects`). Pages set in columns (most long
+lines have a gutter wider than 3 glyphs) keep their text layer, because
+rebuilding would join the columns. `repair_order=False` turns this off with the
+rest of the order repair. Measured on the benchmark's pages (bench/, provisional
+ground truth), see docs/BENCHMARK.md when it is published.
 
 ### Lost word spaces
 
@@ -186,7 +205,8 @@ the reader process has the same permissions as your program.
 * **Words glued together** are only separated on pages in logical order, by
   a heuristic (see "Lost word spaces"); on rebuilt or repaired pages they are
   not.
-* Pages rebuilt from glyph positions (macOS and Chrome output) are
-  **experimental** and not exact.
+* Pages rebuilt from glyph positions (macOS and Chrome output, and text
+  layers damaged word by word) are **experimental** and not exact: marks can
+  land on the wrong letter and a word space can be lost next to a mark.
 * Lam-meem ligatures stored meem-first by Word are not repaired (see
   DECISIONS.md, ADR-0024).

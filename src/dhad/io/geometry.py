@@ -22,12 +22,13 @@ in the order the extractor gave them (logical), and are reversed with it.
 from __future__ import annotations
 
 import bisect
+import itertools
 from dataclasses import dataclass
 
 from dhad.order.detect import is_arabic_letter
 from dhad.order.repair import repair_visual_line
 
-__all__ = ["Glyph", "rebuild_lines"]
+__all__ = ["Glyph", "has_columns", "rebuild_lines"]
 
 LINE_GAP = 0.6  # times the font size; larger vertical gaps start a new line
 _NUMBER_SEPARATORS = frozenset(".,/:-٫٬")  # Arabic decimal and thousands separators
@@ -36,11 +37,12 @@ _NUMBER_SEPARATORS = frozenset(".,/:-٫٬")  # Arabic decimal and thousands sepa
 def _in_number(items: list[Glyph], k: int) -> bool:
     """Whether the gap after ``items[k]`` lies inside a number (display order)."""
 
+    # A stray mark can be attached to a digit's glyph ("5" + kasra): look at the base.
     def digit(j: int) -> bool:
-        return 0 <= j < len(items) and items[j].text.isdecimal()
+        return 0 <= j < len(items) and items[j].text[:1].isdecimal()
 
     def sep(j: int) -> bool:
-        return 0 <= j < len(items) and items[j].text in _NUMBER_SEPARATORS
+        return 0 <= j < len(items) and items[j].text[:1] in _NUMBER_SEPARATORS
 
     a, b = k, k + 1
     return (
@@ -76,6 +78,48 @@ def _lines(glyphs: tuple[Glyph, ...]) -> list[list[Glyph]]:
     return lines
 
 
+COLUMN_GAP = 3.0  # times the median glyph advance: a wider gap inside a line is a gutter
+
+
+def has_columns(glyphs: tuple[Glyph, ...]) -> bool:
+    """Whether most long lines have a gutter: side-by-side columns (or a wide table).
+
+    Rebuilding such a page by baseline would join the columns line by line.
+    """
+    if not glyphs:
+        return False
+    advances = sorted(g.right - g.left for g in glyphs)
+    gutter = COLUMN_GAP * max(advances[len(advances) // 2], 0.1)
+    long_lines = gutters = 0
+    for line in _lines(glyphs):
+        if len(line) < 8:
+            continue
+        long_lines += 1
+        items = sorted(line, key=lambda g: (g.left + g.right) / 2)
+        gutters += any(b.ink_left - a.ink_right > gutter for a, b in itertools.pairwise(items))
+    return long_lines > 0 and gutters * 2 > long_lines
+
+
+GAP_DROP = 2.0  # a gap this many times smaller than the one before it is inside a word
+
+
+def _word_gaps(widest: list[tuple[float, int]]) -> list[tuple[float, int]]:
+    """The widest gaps (widest first), cut where they fall sharply.
+
+    A line can hold more space characters than word gaps (spaces around detached
+    marks, doubled spaces). Word gaps are of similar width; past a drop to less
+    than 1/``GAP_DROP`` of the previous gap, the rest are gaps inside words. The
+    cut keeps at least half, so one very wide gap (a tab) does not hide the others.
+    """
+    best, cut = GAP_DROP, len(widest)
+    for i in range(max(1, (len(widest) + 1) // 2), len(widest)):
+        above, below = widest[i - 1][0], widest[i][0]
+        ratio = above / below if below > 0 else float("inf")
+        if ratio >= best:
+            best, cut = ratio, i
+    return widest[:cut]
+
+
 def rebuild_lines(
     glyphs: tuple[Glyph, ...], spaces: tuple[tuple[float, float], ...]
 ) -> tuple[list[str], int]:
@@ -109,7 +153,7 @@ def rebuild_lines(
             ),
             reverse=True,
         )
-        breaks = {k for _, k in gaps[:n_spaces]}
+        breaks = {k for _, k in _word_gaps(gaps[:n_spaces])}
         visual: list[str] = []
         for k, g in enumerate(items):
             rtl = any(is_arabic_letter(c) for c in g.text)

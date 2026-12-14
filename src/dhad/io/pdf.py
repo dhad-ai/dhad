@@ -211,7 +211,15 @@ def read_page(
         size = float(pdfium_c.FPDFText_GetFontSize(textpage, i))
         if ch.isspace():
             items.append((ch, None, False))
-            spaces.append((origin_x.value, origin_y.value))
+            # Some producers put spaces around a detached mark ("تعلي ُ مات"): a
+            # space before a mark, or after a mark that follows a space, is no
+            # word space, and must not become a word break in a rebuilt line.
+            after = chr(pdfium_c.FPDFText_GetUnicode(textpage, i + 1)) if i + 1 < count else ""
+            around_mark = (after != "" and _is_mark(after)) or (
+                len(items) >= 3 and _is_mark(items[-2][0]) and items[-3][0].isspace()
+            )
+            if not around_mark:
+                spaces.append((origin_x.value, origin_y.value))
             continue
         ink_left, _, ink_right, _ = textpage.get_charbox(i)
         items.append((ch, (ink_left, ink_right, origin_y.value, size), False))

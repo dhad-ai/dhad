@@ -16,15 +16,16 @@ Order strategy (docs/load.md, ADR-0025): for every page
 
 from __future__ import annotations
 
+import unicodedata
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from dhad.errors import OrderRepairError, OrderRepairWarning
-from dhad.io.geometry import Glyph, rebuild_lines
+from dhad.io.geometry import Glyph, has_columns, rebuild_lines
 from dhad.io.verdict import judge
 from dhad.order.api import DEFAULT_MIN_CONFIDENCE, fix_order
-from dhad.order.detect import OrderDiagnosis, diagnose, is_arabic_letter
+from dhad.order.detect import OrderDiagnosis, diagnose, is_arabic_letter, letter_vote
 from dhad.types import Issue, Page, PageSource, Verdict
 
 __all__ = ["GlyphSource", "RawPage", "build_pages", "ocr_failed", "ocr_page"]
@@ -93,6 +94,71 @@ def _spaces_issue(raw: RawPage) -> Issue:
     )
 
 
+# A text layer in logical order overall can still be damaged word by word (seen in
+# Word and other producers' PDFs): some words stored with their letters reversed,
+# brackets stored as their mirrored glyphs, marks detached from their letters.
+# Such a page is rebuilt from glyph positions when the rebuilt text has less than
+# half the defects, and the page is not set in columns (ADR-0033).
+MIN_LAYER_DEFECTS = 3
+_OPENERS, _CLOSERS = "([{", ")]}"
+
+
+def layer_defects(text: str) -> int:
+    """Signs of a text layer damaged word by word; 0 for clean logical text.
+
+    Counts Arabic words whose letter order looks reversed, words that start with a
+    closing bracket or end with an opening one (mirrored: ``)المصدر(``), and
+    words that start with a combining mark (a mark needs a letter before it).
+    """
+    count = 0
+    for word in text.split():
+        letters = [i for i, c in enumerate(word) if is_arabic_letter(c)]
+        if not letters:
+            continue
+        count += letter_vote(word) < 0
+        count += word[0] in _CLOSERS and letters[0] == 1
+        count += word[-1] in _OPENERS and letters[-1] == len(word) - 2
+        count += unicodedata.category(word[0]) == "Mn"
+    return count
+
+
+def _positions(
+    raw: RawPage, glyph_source: GlyphSource | None
+) -> tuple[tuple[Glyph, ...], tuple[tuple[float, float], ...]] | None:
+    positions = (raw.glyphs, raw.spaces) if raw.glyphs else None
+    if positions is None and glyph_source is not None:
+        positions = glyph_source(raw.number)
+    return positions if positions and positions[0] else None
+
+
+def _rebuilt_if_better(
+    raw: RawPage, text: str, glyph_source: GlyphSource | None
+) -> tuple[str, PageSource, list[Issue]] | None:
+    before = layer_defects(text)
+    if before < MIN_LAYER_DEFECTS:
+        return None
+    positions = _positions(raw, glyph_source)
+    if positions is None or has_columns(positions[0]):
+        return None
+    lines, ambiguous = rebuild_lines(*positions)
+    rebuilt = "\n".join(lines)
+    after = layer_defects(rebuilt)
+    if after * 2 >= before:
+        return None
+    issue = Issue(
+        code="order.rebuilt_from_positions",
+        message=f"the text layer had {before} damaged words (reversed letters, mirrored "
+        f"brackets, detached marks); lines were rebuilt from glyph positions, which had {after}",
+        severity="warning",
+        detail=(
+            ("layer_defects", before),
+            ("rebuilt_defects", after),
+            ("ambiguous_lines", ambiguous),
+        ),
+    )
+    return rebuilt, "rebuilt-from-positions", [issue]
+
+
 def _order_page(
     raw: RawPage,
     doc: OrderDiagnosis | None,
@@ -110,6 +176,10 @@ def _order_page(
         return text, "text-layer", []
     page_d = diagnose(text)
     chosen = page_d if _confident(page_d) else doc if doc and _confident(doc) else None
+    if chosen is not None and chosen.kind == "logical" and repair_order:
+        better = _rebuilt_if_better(raw, text, glyph_source)
+        if better is not None:
+            return better
     if chosen is not None and chosen.kind == "logical":
         if has_spaces:
             return raw.spaced_text, "text-layer", [_spaces_issue(raw)]
@@ -144,10 +214,8 @@ def _order_page(
                 )
             )
         return fixed, "text-layer", issues
-    positions = (raw.glyphs, raw.spaces) if raw.glyphs else None
-    if positions is None and glyph_source is not None:
-        positions = glyph_source(raw.number)
-    if positions and positions[0]:
+    positions = _positions(raw, glyph_source)
+    if positions is not None:
         lines, ambiguous = rebuild_lines(*positions)
         issues = [
             Issue(

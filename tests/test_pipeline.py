@@ -265,3 +265,88 @@ def test_explicit_bidi_controls_do_not_abort_the_document() -> None:
     assert p.text == text
     assert "order.bidi_controls" in issue_codes(p)
     assert p.verdict != "repaired"
+
+
+# ------------------------------------------------------------ text layer vs. positions (ADR-0033)
+BRACKETED = [
+    "قرر المجلس (في جلسته الأولى) اعتماد الخطة.",
+    "وتشمل الخطة (المرحلة الثانية) تدريب الموظفين.",
+    "ويتولى الفريق (بإشراف الإدارة) متابعة التنفيذ.",
+    "وترفع التقارير (كل ثلاثة أشهر) إلى المجلس.",
+]
+
+
+def mirrored(line: str) -> str:
+    """Brackets stored as their mirrored glyphs, as some PDF producers do."""
+    return line.translate(str.maketrans("()", ")("))
+
+
+def some_words_reversed(line: str) -> str:
+    """Every third word's letters reversed, as in Word PDFs with mixed runs."""
+    words = line.split(" ")
+    return " ".join(w[::-1] if i % 3 == 1 else w for i, w in enumerate(words))
+
+
+def test_layer_with_reversed_words_is_rebuilt_from_positions() -> None:
+    lines = LOGICAL.split("\n")
+    glyphs, spaces = glyphs_for(lines)
+    layer = "\n".join(some_words_reversed(line) for line in lines)
+    (p,) = build(page(layer, glyphs=glyphs, spaces=spaces))
+    assert p.text == LOGICAL
+    assert p.source == "rebuilt-from-positions"
+
+
+def test_layer_with_mirrored_brackets_is_rebuilt_from_positions() -> None:
+    glyphs, spaces = glyphs_for(BRACKETED)
+    layer = "\n".join(mirrored(line) for line in BRACKETED)
+    (p,) = build(page(layer, glyphs=glyphs, spaces=spaces))
+    assert p.text == "\n".join(BRACKETED)
+
+
+def test_clean_layer_does_not_fetch_positions() -> None:
+    calls: list[int] = []
+
+    def source(number: int) -> None:
+        calls.append(number)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        (p,) = build_pages([page("\n".join(BRACKETED))], glyph_source=source)
+    assert p.text == "\n".join(BRACKETED) and p.source == "text-layer"
+    assert calls == []
+
+
+def test_two_columns_keep_the_text_layer() -> None:
+    left, _ = glyphs_for(BRACKETED)
+    right, _ = glyphs_for(BRACKETED)
+    shifted = tuple(Glyph(g.text, g.left + 400, g.right + 400, g.ink_left + 400,
+                          g.ink_right + 400, g.baseline, g.size) for g in right)  # fmt: skip
+    layer = "\n".join(mirrored(line) for line in BRACKETED * 2)
+    (p,) = build(page(layer, glyphs=left + shifted, spaces=()))
+    assert p.text == layer
+    assert p.source == "text-layer"
+
+
+def test_repair_order_false_never_rebuilds() -> None:
+    glyphs, spaces = glyphs_for(BRACKETED)
+    layer = "\n".join(mirrored(line) for line in BRACKETED)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        (p,) = build_pages([page(layer, glyphs=glyphs, spaces=spaces)], repair_order=False)
+    assert p.text == layer
+
+
+def test_more_spaces_than_word_gaps_do_not_split_words() -> None:
+    from dhad.io.geometry import _word_gaps
+
+    widest = [(3.1, 0), (2.9, 1), (2.5, 2), (2.2, 3), (0.9, 4), (0.6, 5)]  # 6 spaces, 4 gaps
+    assert [k for _, k in _word_gaps(widest)] == [0, 1, 2, 3]
+    tab = [(20.0, 0), (3.0, 1), (2.9, 2), (2.8, 3)]  # one very wide gap hides nothing
+    assert _word_gaps(tab) == tab
+
+
+def test_a_mark_on_a_digit_does_not_split_the_number() -> None:
+    from dhad.io.geometry import _in_number
+
+    digits = [Glyph(t, 0, 1, 0, 1, 0, 1) for t in ("2", ".", "5ِ")]
+    assert _in_number(digits, 0) and _in_number(digits, 1)

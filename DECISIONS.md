@@ -265,3 +265,25 @@ Short records: decision, alternatives, reason. Newest at the bottom.
   - KITAB-Bench: data license unclear (no license tag on 23 of 24 Hugging Face sets), so download-only for measurement, never committed; its transcriptions are not ground truth until the maintainer verifies them.
   - Rejected: UN documents (non-commercial, no redistribution), share-alike or non-commercial Hugging Face sets, Wikisource (CC BY-SA); the national open data portal's license could not be read.
 - **Size of the first round:** about 20 pages (about 10 born-digital, 10 scanned), ground truth verified by the maintainer.
+
+## ADR-0033: Rebuild damaged text layers from glyph positions (2026-12-14, maintainer: "solve the biggest problem")
+
+Decision: a PDF page whose text layer is in logical order overall, but has at
+least 3 word-level defects (words with reversed letters, mirrored brackets,
+words starting with a mark), is rebuilt from glyph positions, and the rebuilt
+text is used when it has less than half the defects. Pages where most long
+lines have a gutter (columns) keep the text layer. Same issue code as other
+rebuilt pages (`order.rebuilt_from_positions`) with both counts.
+
+Alternatives: always rebuild (better on every one of the 11 born-digital
+benchmark pages, but joins columns); repair each defect by rule in the text
+(brackets and reversed words are fixable, but lam-alef inside words is not:
+`سالمة` and `سلامة` are both words, while the glyph positions keep the
+ligature in the right place); leave the text layer (the old behaviour).
+
+Reason: the benchmark (provisional truth, 2026-12-14) showed these defects are
+the largest source of error on born-digital pages. On the 11 pages, CER fell
+from 0.35 to 0.02 (gsbpm p25), 0.58 to 0.05 (food p14), 0.16 to 0.03
+(portfolio p6); pages without defects keep their text layer. Counting defects
+in both candidates makes the choice explainable and testable.
+

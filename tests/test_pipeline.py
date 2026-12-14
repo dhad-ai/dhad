@@ -348,5 +348,5 @@ def test_more_spaces_than_word_gaps_do_not_split_words() -> None:
 def test_a_mark_on_a_digit_does_not_split_the_number() -> None:
     from dhad.io.geometry import _in_number
 
-    digits = [Glyph(t, 0, 1, 0, 1, 0, 1) for t in ("2", ".", "5ِ")]
+    digits = [Glyph(t, 0, 1, 0, 1, 0, 1) for t in ("2", ".", "5\u0650")]
     assert _in_number(digits, 0) and _in_number(digits, 1)

@@ -211,7 +211,7 @@ def read_page(
         size = float(pdfium_c.FPDFText_GetFontSize(textpage, i))
         if ch.isspace():
             items.append((ch, None, False))
-            # Some producers put spaces around a detached mark ("تعلي ُ مات"): a
+            # Some producers put spaces around a detached mark ("تعلي \u064f مات"): a
             # space before a mark, or after a mark that follows a space, is no
             # word space, and must not become a word break in a rebuilt line.
             after = chr(pdfium_c.FPDFText_GetUnicode(textpage, i + 1)) if i + 1 < count else ""

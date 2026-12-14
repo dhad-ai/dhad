@@ -286,4 +286,3 @@ the largest source of error on born-digital pages. On the 11 pages, CER fell
 from 0.35 to 0.02 (gsbpm p25), 0.58 to 0.05 (food p14), 0.16 to 0.03
 (portfolio p6); pages without defects keep their text layer. Counting defects
 in both candidates makes the choice explainable and testable.
-

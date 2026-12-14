@@ -147,6 +147,19 @@ Plan. One command, `python bench/run.py`, writes every number with the dataset, 
 - [ ] (m4) Cost: seconds per page and peak memory
 - [ ] (r) docs/BENCHMARK.md: results, method, limitations; related tools credited, never disparaged; fresh review; maintainer sign-off
 
+## Review of 0.1.0a1 (maintainer, 2026-12-14)
+
+- [x] Fixture tests/data/review/regulation_16.txt; Chrome PDF + make_pdfs.py (versions recorded)
+- [x] Reproduced: fix_order whole text 16/16, each line alone 0/16, pooled kind 16/16, forced kind reverses a logical heading; search profile keeps ٫ ٬ ٪
+- [x] Chrome PDF: 104/148 Arabic words intact (70%), no duplicated characters
+- [ ] (1) fix_order_many / diagnose_order_many: proposal sent, waiting for approval
+- [ ] (2a) Duplicated letters in LibreOffice PDFs: needs LibreOffice installed (asked)
+- [ ] (2b) Word segmentation in rebuilt lines: Chrome boxes leave gaps between joined letters; an ink-connectivity prototype did not help yet; method still open
+- [ ] (2c) LibreOffice PDF fixture
+- [ ] (2d) reportlab + arabic_reshaper + python-bidi recipe: python-bidi is LGPL-3.0, asked before running it; dhad's own UAX #9 round trip keeps 87% correct
+- [ ] (3) separators_to_ascii in the search profile: proposal sent, waiting for approval
+- [ ] ADR-0033 (load() rebuilds damaged text layers, committed 2026-12-14 before this review): behaviour change after 0.1.0a1, waiting for approval
+
 ## Phase 6b: number and date integrity check (only if Phase 6 shows the need)
 - [ ] not started
 

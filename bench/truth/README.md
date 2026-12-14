@@ -8,6 +8,14 @@ the defects dhad repairs (lam-alef stored alef-first, reversed words, mirrored
 brackets, stretched letters), so correcting them by rule would be running dhad.
 Drafts are transcribed from the rendered page image and then verified.
 
+**Status (2026-12-13): provisional.** The maintainer adopted the 20 drafts as
+they are, to be checked against the page images later. Until then results from
+these files are labelled provisional and are not published as verified. Words
+the transcriber doubted are kept with their best reading (the `[?]` marks were
+removed); known gaps: some drafts leave out the running header, and diacritics
+on the low-resolution BOE images are a best reading. `../questions.json` has the
+same status; its `evidence` field quotes the answering phrase from the page.
+
 ## Transcription rules
 
 - **What:** all printed text of the page, in reading order (right to left, top

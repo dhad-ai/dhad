@@ -146,6 +146,16 @@ def extract_pypdfium2(path: Path, pages: tuple[int, ...]) -> dict[int, str]:
         pdf.close()
 
 
+def readme_status(path: Path) -> str:
+    """The ``**Status ...**`` line of bench/truth/README.md, lower-cased ("" if none)."""
+    if not path.exists():
+        return ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("**Status"):
+            return line.lower()
+    return ""
+
+
 def display(pages: dict[tuple[str, int], str]) -> dict[tuple[str, int], str]:
     """dhad's output after ``normalize(profile="display")`` (nothing lossy)."""
     import dhad
@@ -248,6 +258,7 @@ def main() -> None:
     draft = args.truth.resolve() != (BENCH / "truth").resolve() or (
         args.questions.resolve() != (BENCH / "questions.json").resolve()
     )
+    provisional = "provisional" in readme_status(BENCH / "truth" / "README.md")
     truth = truths(docs, args.truth)
     qfile = args.questions
     questions = json.loads(qfile.read_text(encoding="utf-8")) if qfile.exists() else []
@@ -274,6 +285,7 @@ def main() -> None:
     report: dict[str, Any] = {
         "date": datetime.date.today().isoformat(),
         "draft": draft,
+        "provisional": provisional,
         "versions": _versions(),
         "ocr": args.ocr,
         "machine": f"{platform.system()} {platform.machine()} py{platform.python_version()}",
@@ -300,6 +312,8 @@ def main() -> None:
     when = f"{report['date']}; {report['versions']}; OCR {args.ocr}; {report['machine']}"
     if draft:
         print("> DRAFT: unverified truth or questions. Do not cite these numbers.\n")
+    elif provisional:
+        print("> PROVISIONAL: the truth is not yet verified by the maintainer.\n")
     print(f"## dhad benchmark ({when})\n")
     columns = ["system", "pages", "CER", "WER", "numbers intact", "recall@1", "recall@5",
                "recall@5 (search)", "seconds"]  # fmt: skip

@@ -30,7 +30,7 @@ mixing them silently hurts retrieval.
 | `quran-safe` | `strip_bidi_controls` | Quranic or other text where no letter or mark may change. |
 | `display` | `map_presentation_forms`, `strip_stray_bidi_controls`, `fix_lam_alef_order` | Text shown to people. Nothing lossy. |
 | `embedding` | `map_presentation_forms`, `strip_tatweel`, `strip_bidi_controls`, `fix_lam_alef_order` | Text sent to an embedding model. Light: models were trained on natural text. |
-| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_quranic_recitation_marks`, `strip_quranic_pause_marks`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii`, `fix_lam_alef_order` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
+| `search` | `map_presentation_forms`, `strip_tatweel`, `strip_harakat`, `strip_quranic_recitation_marks`, `strip_quranic_pause_marks`, `strip_bidi_controls`, `unify_alef`, `digits_to_ascii`, `separators_to_ascii`, `fix_lam_alef_order` | Keyword / BM25 indexes and their queries. **Lossy** (see below). |
 
 `teh_marbuta_to_heh` and `alef_maqsura_to_yeh` are available but **off in every
 profile**; turn them on with `enable=[...]` if you need them.
@@ -54,7 +54,8 @@ same result.
 | `unify_alef` | **yes** | Maps `أ إ آ ٱ` (U+0623, 0625, 0622, 0671), and alef followed by combining maddah/hamza marks (U+0653–0655, also after harakat, as in canonical NFD order), to bare alef `ا`. Harakat are kept. |
 | `teh_marbuta_to_heh` | **yes** | `ة` → `ه`. Off in every profile. |
 | `alef_maqsura_to_yeh` | **yes** | `ى` → `ي`. Off in every profile. |
-| `digits_to_ascii` | no* | Arabic-Indic digits U+0660–0669 and Persian/Urdu digits U+06F0–06F9 → `0`–`9`: `١٤٤٦` → `1446`. Separators such as `٫` U+066B and `٪` U+066A are not changed. |
+| `digits_to_ascii` | no* | Arabic-Indic digits U+0660–0669 and Persian/Urdu digits U+06F0–06F9 → `0`–`9`: `١٤٤٦` → `1446`. Separators are a separate step, `separators_to_ascii`. |
+| `separators_to_ascii` | no* | The Arabic decimal separator `٫` U+066B → `.`, thousands separator `٬` U+066C → `,`, percent sign `٪` U+066A → `%`: `٪١٥٫٥` → `%15.5` with `digits_to_ascii`, so a query `15.5%` or `2,000` matches. The Arabic comma `،`, semicolon `؛` and question mark `؟` are not changed. Added to `search` after 0.1.0a1: an index built with 0.1.0a1 should be rebuilt (a saved `Manifest` reports the difference). |
 
 \* Not lossy for meaning, but the original code points cannot be recovered.
 

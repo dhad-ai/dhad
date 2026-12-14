@@ -39,6 +39,7 @@ def test_profiles_listing() -> None:
         "strip_bidi_controls",
         "unify_alef",
         "digits_to_ascii",
+        "separators_to_ascii",
         "fix_lam_alef_order",
     )
 
@@ -58,6 +59,7 @@ def test_steps_listing_marks_lossy_steps() -> None:
         "teh_marbuta_to_heh",
         "alef_maqsura_to_yeh",
         "digits_to_ascii",
+        "separators_to_ascii",
     }
     lossy = {name for name, st in info.items() if st.lossy}
     assert lossy == {
@@ -172,7 +174,7 @@ def test_regression_search() -> None:
         + ZWJ
         + "\U0001f4bb می"
         + ZWNJ
-        + "خواهم 123٪"
+        + "خواهم 123%"  # Arabic percent sign mapped after 0.1.0a1 (separators_to_ascii)
     )
     assert dhad.normalize(MIXED, "search") == expected
 

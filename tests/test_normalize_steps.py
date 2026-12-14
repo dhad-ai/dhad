@@ -163,3 +163,26 @@ def test_alef_maqsura_to_yeh() -> None:
 )
 def test_digits_to_ascii(given: str, expected: str) -> None:
     assert s.digits_to_ascii(given) == expected
+
+
+# ------------------------------------------------------------ separators_to_ascii
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("٣٫٥", "٣.٥"),  # decimal separator; digits are another step
+        ("٢٬٠٠٠", "٢,٠٠٠"),  # thousands separator
+        ("٪١٥", "%١٥"),  # percent sign
+        ("15.5% 2,000", "15.5% 2,000"),
+        ("، ؛ ؟", "، ؛ ؟"),  # Arabic comma, semicolon, ? untouched
+    ],
+)
+def test_separators_to_ascii(given: str, expected: str) -> None:
+    assert s.separators_to_ascii(given) == expected
+
+
+def test_search_profile_matches_ascii_queries() -> None:
+    import dhad
+
+    text = "٪١٥٫٥ و ٢٬٠٠٠"
+    assert dhad.normalize(text, "search") == "%15.5 و 2,000"
+    assert dhad.normalize(text, "display") == text  # only the search profile

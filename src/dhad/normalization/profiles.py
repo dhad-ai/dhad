@@ -62,6 +62,11 @@ _AR_STEPS: tuple[Step, ...] = (
     _step(s.teh_marbuta_to_heh, lossy=True, summary="map teh marbuta to heh"),
     _step(s.alef_maqsura_to_yeh, lossy=True, summary="map alef maqsura to yeh"),
     _step(s.digits_to_ascii, lossy=False, summary="Arabic-Indic digits to 0-9"),
+    _step(
+        s.separators_to_ascii,
+        lossy=False,
+        summary="Arabic decimal and thousands separators and percent sign to . , %",
+    ),
     _step(s.fix_lam_alef_order, lossy=False, summary="restore lam-alef stored alef-first"),
 )
 
@@ -84,6 +89,7 @@ _AR_PROFILES: dict[str, frozenset[str]] = {
             "strip_quranic_pause_marks",
             "unify_alef",
             "digits_to_ascii",
+            "separators_to_ascii",
         }
     ),
 }

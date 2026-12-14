@@ -21,6 +21,7 @@ __all__ = [
     "digits_to_ascii",
     "fix_lam_alef_order",
     "map_presentation_forms",
+    "separators_to_ascii",
     "strip_bidi_controls",
     "strip_harakat",
     "strip_quranic_pause_marks",
@@ -284,6 +285,21 @@ def digits_to_ascii(text: str) -> str:
     return text.translate(_ARABIC_DIGITS)
 
 
+# separators_to_ascii: the Arabic number separators and percent sign, so that
+# "15.5%" and "2,000" in a query match "٪١٥٫٥" and "٢٬٠٠٠" in a document.
+_ARABIC_SEPARATORS: dict[int, str | None] = {0x066B: ".", 0x066C: ",", 0x066A: "%"}
+
+
+def separators_to_ascii(text: str) -> str:
+    """Map the Arabic decimal separator U+066B to ".", the thousands separator U+066C
+    to "," and the Arabic percent sign U+066A to "%".
+
+    The Arabic comma, semicolon and question mark are words' punctuation, not
+    number separators, and are left unchanged.
+    """
+    return text.translate(_ARABIC_SEPARATORS)
+
+
 _PRESENTATION_FORMS: dict[int, str | None] = dict(PRESENTATION_FORMS)
 
 # Step name -> function reporting the edits that step makes to its input.
@@ -300,4 +316,5 @@ EDITS: dict[str, Callable[[str], list[Edit]]] = {
     "teh_marbuta_to_heh": _translate_edits(_TEH_MARBUTA),
     "alef_maqsura_to_yeh": _translate_edits(_ALEF_MAQSURA),
     "digits_to_ascii": _translate_edits(_ARABIC_DIGITS),
+    "separators_to_ascii": _translate_edits(_ARABIC_SEPARATORS),
 }

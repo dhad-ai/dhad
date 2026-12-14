@@ -120,6 +120,15 @@ def test_normalize_warns_when_this_version_resolves_other_steps() -> None:
         changed.normalize("نص")
 
 
+def test_a_manifest_saved_with_the_0_1_0a1_search_steps_reports_a_mismatch() -> None:
+    m = dhad.Manifest(profile="search")
+    old_steps = [step for step in m.steps if step != "separators_to_ascii"]
+    assert len(old_steps) == len(m.steps) - 1  # the step is in today's search profile
+    old = dhad.Manifest.from_dict({**m.to_dict(), "steps": old_steps})
+    mismatches = quiet_check(old, "search")
+    assert any(x.field == "steps" and "separators_to_ascii" in x.message for x in mismatches)
+
+
 # ------------------------------------------------------------ review regressions
 def test_a_profile_with_every_step_disabled_round_trips(tmp_path: Path) -> None:
     only = dhad.profiles()["quran-safe"]

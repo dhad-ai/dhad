@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The `search` profile has a new step, `separators_to_ascii`: `٫` → `.`, `٬` → `,`,
+  `٪` → `%`, so ASCII queries match Arabic numbers. Indexes built with the
+  0.1.0a1 `search` profile should be rebuilt; a saved `Manifest` reports the
+  difference (ADR-0034).
 - `load()`: a PDF text layer in logical order but damaged word by word (words
   with reversed letters, mirrored brackets, detached marks) is rebuilt from
   glyph positions when that has less than half the damage; pages in columns

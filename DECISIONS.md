@@ -286,3 +286,16 @@ the largest source of error on born-digital pages. On the 11 pages, CER fell
 from 0.35 to 0.02 (gsbpm p25), 0.58 to 0.05 (food p14), 0.16 to 0.03
 (portfolio p6); pages without defects keep their text layer. Counting defects
 in both candidates makes the choice explainable and testable.
+
+## ADR-0034: Arabic number separators in the search profile (2026-12-14, maintainer approved after the 0.1.0a1 review)
+
+Decision: a new step, `separators_to_ascii` (U+066B → ".", U+066C → ",",
+U+066A → "%"), in the `search` profile only.
+
+Alternatives: extend `digits_to_ascii` (one step would do two things, against
+"every transformation is a named step"); leave it (queries typed with ASCII
+"15.5%" or "2,000" never match Arabic numbers).
+
+Reason: found by the maintainer's review. It changes the search profile after a
+release, so the CHANGELOG says to rebuild indexes and `Manifest.check` reports
+the old step list as a mismatch (tested).

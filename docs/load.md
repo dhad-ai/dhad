@@ -100,11 +100,36 @@ So for each page dhad:
    step is **experimental**.
 
 Rebuilding from positions groups glyphs into lines by baseline, puts them in
-display order, chooses word boundaries from the largest gaps between glyphs
-(as many as there are space characters inside the line, fewer where the gaps
-drop sharply in width; inside a number such as `4.2.2` or `1446/01/05` only
-where the digits' boxes are as far apart as words, as in `100 200`), then
-converts each line to logical order. Two brackets of the same direction around
+display order, chooses word boundaries from the gaps between glyphs, then
+converts each line to logical order. Word boundaries:
+
+* **Page-wide step (first choice).** Gaps are measured in each line's median
+  glyph advance. If the page's gaps, widest first, fall by a clear step (the
+  next gap at least 1.3 times narrower) within 25% of the page's count of space
+  characters, every gap at or above the step is a word boundary. Chrome and
+  LibreOffice put some spaces on the wrong line or leave them out, so the count
+  per line is often wrong while the count for the page is close.
+* **Per line (fallback).** Without such a step, each line takes its largest
+  gaps, as many as there are space characters inside it, fewer where the gaps
+  drop sharply in width.
+* **Inside numbers.** A gap inside a number such as `4.2.2` or `1446/01/05` is a
+  boundary only where the digits' boxes are as far apart as words, as in
+  `100 200`.
+
+Two things in the PDF text layer are put right before this:
+
+* **Repeated cluster text.** A producer can draw one cluster with several
+  glyphs and give its text once, in an ActualText span (seen in LibreOffice and
+  Chrome output with Noto Naskh Arabic: damma, dots and body of «تُ»). With
+  LibreOffice's PDFs, pdfium repeats that text for some of the span's glyphs
+  (`تُتُطبق`). Where a later glyph of a span gives exactly the text its first
+  glyph gave, it is left out, in the text layer too, with the line break or
+  space pdfium put before it. Text inside form XObjects is left as pdfium gives
+  it.
+* **Cluster boxes and marks.** The characters of a span of one cluster get the
+  box of the whole cluster, not of its dots alone. A mark that is not drawn over
+  the letter before it in the text layer goes to the letter it is drawn over
+  (`ينشُر` → `يُنشر` in Chrome output). Two brackets of the same direction around
 one stretch (`)PORTAL)`, seen in Chrome output) are made a pair. On real pages the result is readable but **not exact**: word
 spacing can be wrong (a space too many or too few), and brackets, diacritics
 and dates can be misplaced. Treat such pages with care; the warning issue
@@ -218,7 +243,9 @@ the reader process has the same permissions as your program.
   not.
 * Pages rebuilt from glyph positions (macOS and Chrome output, and text
   layers damaged word by word) are **experimental** and not exact: marks can
-  land on the wrong letter, a word space can be lost or added (Chrome output
-  in particular), and lists of numbers or table rows can be spaced wrongly.
+  land on the wrong letter, a word space can be lost or added (headings in
+  another type size and pages without a clear step between word gaps and
+  gaps inside words in particular), and lists of numbers or table rows can be
+  spaced wrongly.
 * Lam-meem ligatures stored meem-first by Word are not repaired (see
   DECISIONS.md, ADR-0024).

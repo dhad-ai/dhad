@@ -153,9 +153,10 @@ Plan. One command, `python bench/run.py`, writes every number with the dataset, 
 - [x] Reproduced: fix_order whole text 16/16, each line alone 0/16, pooled kind 16/16, forced kind reverses a logical heading; search profile keeps ٫ ٬ ٪
 - [x] Chrome PDF: 104/148 Arabic words intact (70%), no duplicated characters
 - [x] (1) fix_order_many / diagnose_order_many (maintainer approved 2026-12-14): 16/16 on the fixture, mixed batch keeps the 3 logical items, property tests
-- [ ] (2a) Duplicated letters in LibreOffice PDFs: needs LibreOffice installed (asked)
-- [ ] (2b) Word segmentation in rebuilt lines: Chrome boxes leave gaps between joined letters; an ink-connectivity prototype did not help yet; method still open
-- [ ] (2c) LibreOffice PDF fixture
+- [x] (2a) Duplicated letters in LibreOffice PDFs (LibreOffice 26.8.3.1): root cause is pdfium repeating an ActualText span's text for later glyphs of a multi-glyph cluster (damma, dots, body of «تُ»); each span's text is now taken once (ADR-0035). Invariant tests: the text layer and the loaded page have exactly the truth's characters. LibreOffice Arabic words intact 95/148 -> 100/148 from this fix alone
+- [x] (2b) Word segmentation (ADR-0035): cluster spans get the box of all their glyphs, stray marks go to the letter under them, word gaps from a page-wide step near the page's space count (the per-line counts were wrong both ways). Arabic words intact: Chrome 100/148 -> 147/148, LibreOffice 95/148 -> 148/148 (scratch measurement; tests assert >= 95%). Benchmark page by page before/after (provisional truth, OCR off): no page worse, five slightly better
+- [x] (2c) LibreOffice PDF fixture committed; make_pdfs.py keeps the other tool's VERSIONS line; tests and CI need neither tool
+- [x] Fresh review of 2a-2c: blocker (nested ActualText spans lost letters: now innermost span, and only identical text is dropped) and should-fix (generated line breaks and doubled spaces left by dropped repeats; a false step near the gap floor; dedup depended on cluster spans elsewhere on the page) fixed with tests that fail without the fixes
 - [x] (2d) reportlab 5.1.3 + arabic-reshaper 3.1.0 + python-bidi 0.6.12 (scratch env, approved; nothing committed): pdfium returns the Arabic in logical order but number and Latin runs keep visual-order edges (%87, .2026, "(PORTAL ("); the page is judged logical and kept. Same class as the Phase 6 trial's punctuation-side defect (Phase 6 (t1)); tracked there for Phase 6b. Harakat are lost by arabic_reshaper's default delete_harakat, not by dhad
 - [x] (3) separators_to_ascii in the search profile (approved; ADR-0034, CHANGELOG, Manifest mismatch test)
 - [x] ADR-0033 (load() rebuilds damaged text layers): maintainer approved 2026-12-14

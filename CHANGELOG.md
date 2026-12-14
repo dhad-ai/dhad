@@ -33,6 +33,13 @@ All notable changes to this project are documented here. The format follows
 - `load()`: lines rebuilt from glyph positions no longer get word breaks inside
   numbers (`4.2.2`, dates) or inside words: spaces outside the line, and spaces
   around detached marks, no longer count as word breaks.
+- `load()`, PDF: letters are no longer doubled where a producer wraps a cluster
+  drawn with several glyphs in an ActualText span (LibreOffice: `تُتُطبق`); the
+  span's text is taken once (ADR-0035).
+- `load()`, lines rebuilt from glyph positions: a mark goes to the letter it is
+  drawn over (`ينشُر` → `يُنشر`), and word breaks come from the page's gaps
+  rather than from each line's count of spaces, which Chrome and LibreOffice
+  get wrong (ADR-0035).
 
 ## [0.1.0a1] - 2026-12-10
 

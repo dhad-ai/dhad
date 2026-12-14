@@ -306,3 +306,38 @@ Alternatives: extend `digits_to_ascii` (one step would do two things, against
 Reason: found by the maintainer's review. It changes the search profile after a
 release, so the CHANGELOG says to rebuild indexes and `Manifest.check` reports
 the old step list as a mismatch (tested).
+
+## ADR-0035: ActualText clusters and page-wide word gaps in rebuilt lines (2026-12-14, review items 2a and 2b; maintainer: "do the best option and go")
+
+Decision: (1) when reading a PDF page, the text of an ActualText span is taken
+once: where a later object of the same (innermost) span gives exactly the text
+its first object gave, those characters, and the line break or space pdfium
+generated before them, are left out of the text layer and of the glyphs. (2) Characters of a span of one
+cluster (at most 2 letters, with marks) get the extent of all the span's
+objects. (3) A mark not drawn over the glyph before it goes to the glyph of its
+line it is drawn over. (4) Rebuilt lines take as word gaps every gap at or above
+a clear step in the page's gaps (in median glyph advances), looked for within
+25% of the page's count of spaces; the count per line is the fallback.
+
+Alternatives: de-duplicate by comparing boxes of equal characters (the dots and
+the body of one letter do not overlap enough, and `لل` would be at risk);
+reading the content stream ourselves (a second PDF parser to secure); fixing
+word gaps by rules about letters (no one-letter words, wider gaps after `ا`
+and `د`): considered, and not needed once the
+cluster boxes were right; keeping the count per line (wrong on both fixtures,
+in both directions).
+
+Reason: the review's LibreOffice PDF doubled letters (`بلغغت`, `تُتُطبق`); the
+cause is pdfium repeating ActualText for multi-glyph clusters, shown on the
+fixture (objects of one span share one mark handle). The same span handling
+also removes a stray repeated `ةَّ` on a public benchmark page. With cluster
+boxes, gaps inside words and between words separate cleanly on both review
+fixtures, while the layer's spaces are counted on the wrong lines. Tested on
+both fixtures (no letter lost or doubled, at least 95% of words intact) and by
+a page-by-page benchmark comparison before and after (bench/run.py, provisional
+truth, OCR off, 2026-12-14): no page worse, five slightly better. Limits:
+headings set in another size, and pages without a clear step, fall back to the
+count per line. The span handle sharing is observed pdfium behaviour (pinned
+pypdfium2 5.x); a drop also needs the repeated text to be identical, so a wrong
+identity cannot lose text (fresh review: nested spans, tested with both
+defences removed in turn).

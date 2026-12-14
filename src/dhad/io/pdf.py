@@ -198,7 +198,7 @@ def read_page(
     # One pass over the characters, in text order (the order of ``stored``).
     items: list[Item] = []
     glyphs: list[list[Any]] = []
-    spaces: list[float] = []
+    spaces: list[tuple[float, float]] = []
     map_errors = 0
     origin_x, origin_y = ctypes.c_double(), ctypes.c_double()
     for i in range(count):
@@ -211,7 +211,7 @@ def read_page(
         size = float(pdfium_c.FPDFText_GetFontSize(textpage, i))
         if ch.isspace():
             items.append((ch, None, False))
-            spaces.append(origin_y.value)
+            spaces.append((origin_x.value, origin_y.value))
             continue
         ink_left, _, ink_right, _ = textpage.get_charbox(i)
         items.append((ch, (ink_left, ink_right, origin_y.value, size), False))

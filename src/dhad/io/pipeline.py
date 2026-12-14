@@ -34,7 +34,7 @@ _REPAIRABLE = ("reversed_line", "reversed_words", "reversed_letters")
 _CHANGED = frozenset({"order.repaired", "order.rebuilt_from_positions", "text.spaces_inserted"})
 
 #: Fetches glyph positions for a page number: ``(glyphs, space baselines)`` or None.
-GlyphSource = Callable[[int], tuple[tuple[Glyph, ...], tuple[float, ...]] | None]
+GlyphSource = Callable[[int], tuple[tuple[Glyph, ...], tuple[tuple[float, float], ...]] | None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,7 +47,7 @@ class RawPage:
     inserted_spaces: int = 0
     space_threshold: float = 0.0
     glyphs: tuple[Glyph, ...] = ()  # positions, if already known
-    spaces: tuple[float, ...] = ()
+    spaces: tuple[tuple[float, float], ...] = ()  # (x, baseline) of each space
     image_count: int = 0
     map_errors: int = 0
     too_large: int = 0  # number of characters, if the page was too large to read

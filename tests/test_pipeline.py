@@ -9,7 +9,7 @@ import warnings
 
 import pytest
 
-from dhad.io.geometry import Glyph
+from dhad.io.geometry import Glyph, rebuild_lines
 from dhad.io.pipeline import RawPage, build_pages
 from dhad.order import bidi
 from order_fixtures import logical_text, reverse_letters_text, to_visual_text
@@ -123,22 +123,43 @@ def test_repair_order_false_keeps_the_text_layer() -> None:
 
 
 # ------------------------------------------------------------ rebuild from positions
-def glyphs_for(lines: list[str]) -> tuple[tuple[Glyph, ...], tuple[float, ...]]:
-    """Lay out each line in display order, one glyph per character, like a renderer."""
+def glyphs_for(
+    lines: list[str], *, trailing_space: bool = False
+) -> tuple[tuple[Glyph, ...], tuple[tuple[float, float], ...]]:
+    """Lay out each line in display order, one glyph per character, like a renderer.
+
+    Spaces are ``(x, baseline)``; ``trailing_space`` adds one past the line's end,
+    as text layers that keep the space before a line break do.
+    """
     glyphs: list[Glyph] = []
-    spaces: list[float] = []
+    spaces: list[tuple[float, float]] = []
     for number, line in enumerate(lines):
         baseline = 800.0 - 30.0 * number
         x = 50.0
         for ch in bidi.to_visual(line, "rtl"):
             width = 6.0
             if ch == " ":
-                spaces.append(baseline)
+                spaces.append((x, baseline))
                 x += width
                 continue
             glyphs.append(Glyph(ch, x, x + width, x + 0.5, x + width - 0.5, baseline, 12.0))
             x += width
+        if trailing_space:
+            spaces.append((20.0, baseline))  # left of the line: where an RTL line ends
     return tuple(glyphs), tuple(spaces)
+
+
+def test_a_space_outside_the_line_adds_no_break() -> None:
+    lines = ["ذهب الطالب إلى المدرسة.", "قرأ الكتاب كله."]
+    assert rebuild_lines(*glyphs_for(lines, trailing_space=True)) == (lines, 0)
+
+
+def test_numbers_and_dates_are_never_split() -> None:
+    lines = ["في الأنشطة 4.4.2 و4.4.3 أدناه.", "صدر في 1446/01/05 رسميا."]
+    glyphs, spaces = glyphs_for(lines)
+    extra = tuple((50.0 + 6.0 * k, b) for (_, b) in spaces[:1] for k in (1, 2))  # 2 more, line 1
+    rebuilt, _ = rebuild_lines(glyphs, spaces + extra)
+    assert "4.4.2" in rebuilt[0] and "1446/01/05" in rebuilt[1]
 
 
 def test_jumbled_text_layer_is_rebuilt_from_positions() -> None:

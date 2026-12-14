@@ -178,10 +178,12 @@ def _raw_from(number: int, data: dict[str, Any]) -> RawPage:
     )
 
 
-def _positions(data: dict[str, Any]) -> tuple[tuple[Glyph, ...], tuple[float, ...]] | None:
+def _positions(
+    data: dict[str, Any],
+) -> tuple[tuple[Glyph, ...], tuple[tuple[float, float], ...]] | None:
     if "glyphs" not in data:
         return None
-    return tuple(Glyph(*g) for g in data["glyphs"]), tuple(data["spaces"])
+    return tuple(Glyph(*g) for g in data["glyphs"]), tuple((x, y) for x, y in data["spaces"])
 
 
 #: Reads one page: ``(index, with glyphs, time limit in seconds)`` -> page data.
@@ -213,7 +215,7 @@ def _read_all(page_count: int, read: PageRead, limits: Limits, deadline: float) 
 def _glyph_source(read: PageRead, limits: Limits, deadline: float) -> GlyphSource:
     """Glyph positions for the second pass, within what is left of the document's time."""
 
-    def source(number: int) -> tuple[tuple[Glyph, ...], tuple[float, ...]] | None:
+    def source(number: int) -> tuple[tuple[Glyph, ...], tuple[tuple[float, float], ...]] | None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None  # the page keeps its text layer (issue order.uncertain)
